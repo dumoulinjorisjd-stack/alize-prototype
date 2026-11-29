@@ -32,6 +32,9 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
         { uid: 'k1', name: 'karla gumbs', email: 'karla@gmail.com', phone: '0690 12 34 56', createdAt: t, jalonsPro: { id: true, ins: false, svc: true, acc: true } },
         { uid: 'k2', name: 'Marie Laplace', email: 'marie@gmail.com', phone: '+33 6 12 34 56 78', createdAt: t, jalonsPro: { id: true, ins: true, svc: true, acc: true } },
         { uid: 'k3', name: 'Paul', email: 'paul@gmail.com', phone: '+590 690 11 22 33', createdAt: t, jalonsPro: null },
+        { uid: 'k5', name: 'Deux', email: 'd@gmail.com', phone: '0690 00 00 05', createdAt: t, jalonsPro: { id: true, ins: false, svc: false, acc: true } },
+        { uid: 'k6', name: 'Trois', email: 't@gmail.com', phone: '0690 00 00 06', createdAt: t, jalonsPro: { id: false, ins: false, svc: true, acc: false } },
+        { uid: 'k7', name: 'Rien', email: 'r@gmail.com', phone: '0690 00 00 07', createdAt: t, jalonsPro: { id: false, ins: false, svc: false, acc: false } },
         { uid: 'k4', name: 'Sans Numéro', email: 'sn@gmail.com', phone: '', createdAt: t, jalonsPro: { id: false, ins: false, svc: false, acc: false } }];
       S.admin = { view: 'home' }; S._fold = {};
       window.__render();
@@ -41,7 +44,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
       const lien = (u) => { const a = document.querySelector('[data-wa-cand="' + u + '"]'); if (!a) return null;
         const url = new URL(a.href); const carte = a.closest('.card'); const ra = a.getBoundingClientRect(), rc = carte.getBoundingClientRect();
         return { hote: url.host, num: url.pathname.slice(1), txt: url.searchParams.get('text') || '', cible: a.target, larg: Math.round(ra.width), dedans: ra.width > 0 && ra.left >= rc.left - 0.5 && ra.right <= rc.right + 0.5, deborde: document.documentElement.scrollWidth > window.innerWidth }; };
-      return { k1: lien('k1'), k2: lien('k2'), k3: lien('k3'), k4: lien('k4'), carte: !!document.querySelector('[data-adm="draft2client:k4"]') };
+      return { k1: lien('k1'), k2: lien('k2'), k3: lien('k3'), k4: lien('k4'), k5: lien('k5'), k6: lien('k6'), k7: lien('k7'), carte: !!document.querySelector('[data-adm="draft2client:k4"]') };
     });
     await p.context().close(); return r;
   };
@@ -56,6 +59,11 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   console.log('B — tout rempli');
   const k2 = r.k2 || { txt: '' };
   ok(k2.num === '33612345678' && /il ne reste qu’à l’envoyer/.test(k2.txt), 'numéro +33 gardé, « il ne reste qu’à l’envoyer » (' + k2.num + ')');
+  console.log('B2 — deux, trois, quatre étapes manquent');
+  const t5 = (r.k5 || { txt: '' }).txt, t6 = (r.k6 || { txt: '' }).txt, t7 = (r.k7 || { txt: '' }).txt;
+  ok(/n’est pas terminée : il reste les étapes « Assurance » et « Métiers & tarifs »\. /.test(t5), 'deux : « il reste les étapes « Assurance » et « Métiers & tarifs » » (' + t5.slice(60, 140) + ')');
+  ok(/il reste les étapes « Identité & entreprise », « Assurance » et « Engagements »\. /.test(t6), 'trois : les trois nommées, dans l’ordre du dossier');
+  ok(!!r.k7 && /n’est pas terminée\. Vous/.test(t7) && !/étape/.test(t7), 'quatre : aucune étape citée');
   console.log('C — dossier sans jalons');
   const k3 = r.k3 || { txt: 'absent' };
   ok(!!r.k3 && k3.num === '590690112233' && !/étape|il ne reste/.test(k3.txt), 'message sans étape inventée');

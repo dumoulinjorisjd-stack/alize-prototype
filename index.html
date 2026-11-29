@@ -12573,9 +12573,9 @@
      faut un lien WhatsApp pour relancer les prestataires qui ont commencé à s'inscrire
      sans avoir fini »). Même modèle que la relance d'une demande (`waDe`) : le message
      est prérempli, l'administrateur n'a plus qu'à l'envoyer depuis son WhatsApp.
-     Il NOMME l'étape quand il n'en manque qu'une (c'est là qu'une relance rapporte le
-     plus), dit « il ne reste qu'à l'envoyer » quand les quatre sont faites, et sinon dit
-     le fait sans détailler. Le dossier est gardé côté serveur (`proDraft`) : il se
+     Il NOMME ce qui manque quand il manque une, deux ou trois étapes, dit « il ne reste
+     qu'à l'envoyer » quand les quatre sont faites, et quand aucune n'est faite dit le fait
+     sans détailler. Le dossier est gardé côté serveur (`proDraft`) : il se
      reprend depuis n'importe quel appareil, avec le même compte. Sans numéro
      composable, aucun lien (un `wa.me/` vide mène à l'accueil de WhatsApp). */
   function waRelanceCandidature(d){
@@ -12584,8 +12584,12 @@
     const mot=String((d&&d.name)||'').trim().split(/\s+/)[0]||'';
     const prenom=mot?mot.charAt(0).toUpperCase()+mot.slice(1):'';
     const manque=(d&&d.jalonsPro)?PRO_ETAPES.filter(function(e){return !d.jalonsPro[e[0]];}):null;
-    const ou=!manque?'':(manque.length===1?' : il ne manque que l’étape « '+manque[0][1]+' »'
-      :(manque.length===0?' : votre dossier est rempli, il ne reste qu’à l’envoyer':''));
+    // Deux ou trois étapes : on les nomme aussi (l'éditeur, 29/11/2026). Quatre : la liste
+    // complète allongerait le message sans rien apprendre à la personne.
+    const noms=(manque||[]).map(function(e){return '« '+e[1]+' »';});
+    const ou=!manque?'':(manque.length===0?' : votre dossier est rempli, il ne reste qu’à l’envoyer'
+      :(manque.length===1?' : il ne manque que l’étape '+noms[0]
+      :(manque.length<=3?' : il reste les étapes '+noms.slice(0,-1).join(', ')+' et '+noms[noms.length-1]:'')));
     const txt='Bonjour'+(prenom?' '+prenom:'')+', votre inscription comme prestataire sur Ti-Services n’est pas terminée'+ou
       +'. Vous la reprenez où vous l’avez laissée sur https://ti-services.fr, en vous connectant avec le même compte. Une question ? Répondez à ce message.';
     return 'https://wa.me/'+waNumber(brut)+'?text='+encodeURIComponent(txt);
