@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='951';
+  const VERSION_APP='952';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -12569,6 +12569,27 @@
       presque:connus.filter(function(d){return PRO_ETAPES.filter(function(e){return !!(d.jalonsPro||{})[e[0]];}).length===3;}),
       sansPush:cl.filter(function(d){return !d.push;}).length};
   }
+  /* RELANCER PAR WHATSAPP UNE CANDIDATURE JAMAIS ENVOYÉE (l'éditeur, 29/11/2026 : « il
+     faut un lien WhatsApp pour relancer les prestataires qui ont commencé à s'inscrire
+     sans avoir fini »). Même modèle que la relance d'une demande (`waDe`) : le message
+     est prérempli, l'administrateur n'a plus qu'à l'envoyer depuis son WhatsApp.
+     Il NOMME l'étape quand il n'en manque qu'une (c'est là qu'une relance rapporte le
+     plus), dit « il ne reste qu'à l'envoyer » quand les quatre sont faites, et sinon dit
+     le fait sans détailler. Le dossier est gardé côté serveur (`proDraft`) : il se
+     reprend depuis n'importe quel appareil, avec le même compte. Sans numéro
+     composable, aucun lien (un `wa.me/` vide mène à l'accueil de WhatsApp). */
+  function waRelanceCandidature(d){
+    const brut=String((d&&d.phone)||'').trim();
+    if(digits(brut).length<6)return '';
+    const mot=String((d&&d.name)||'').trim().split(/\s+/)[0]||'';
+    const prenom=mot?mot.charAt(0).toUpperCase()+mot.slice(1):'';
+    const manque=(d&&d.jalonsPro)?PRO_ETAPES.filter(function(e){return !d.jalonsPro[e[0]];}):null;
+    const ou=!manque?'':(manque.length===1?' : il ne manque que l’étape « '+manque[0][1]+' »'
+      :(manque.length===0?' : votre dossier est rempli, il ne reste qu’à l’envoyer':''));
+    const txt='Bonjour'+(prenom?' '+prenom:'')+', votre inscription comme prestataire sur Ti-Services n’est pas terminée'+ou
+      +'. Vous la reprenez où vous l’avez laissée sur https://ti-services.fr, en vous connectant avec le même compte. Une question ? Répondez à ce message.';
+    return 'https://wa.me/'+waNumber(brut)+'?text='+encodeURIComponent(txt);
+  }
   /* Un mur dit ce qu'il sait de SES occupants, et le nombre se déplie en NOMS : une
      relance se fait compte par compte, pas sur un chiffre. L'ordre est celui de
      l'inscription, le plus ancien d'abord — c'est celui qu'on risque de perdre. */
@@ -13859,7 +13880,7 @@
                 <div class="mini" style="margin-top:4px;color:${manque.length===1?'var(--coral-deep)':'var(--muted)'};font-weight:${manque.length===1?'700':'400'}">${faits.length} étape${faits.length>1?'s':''} sur 4${manque.length===1?` — il ne manque que « ${esc(manque[0][1])} »`:''}</div>`;})()}
             <div class="row" style="gap:10px;margin-top:7px;flex-wrap:wrap">
               ${d.email?`<a href="mailto:${esc(d.email)}?subject=${encodeURIComponent('Votre inscription Ti-Services')}" style="color:var(--teal-deep);font-weight:700;font-size:13px;word-break:break-all">${I.mail||''} ${esc(d.email)}</a>`:`<span class="mini">E-mail inconnu</span>`}
-              ${d.phone?`<a href="tel:${telClean(d.phone)}" style="color:var(--teal-deep);font-weight:700;font-size:13px">${esc(d.phone)}</a>${telStockeLu(d.phone).ok?'':`<span class="mini" style="color:var(--coral-deep);font-weight:700">${esc(telImpossibleTxt(d.phone))}</span>`}`:''}
+              ${d.phone?`<a href="tel:${telClean(d.phone)}" style="color:var(--teal-deep);font-weight:700;font-size:13px">${esc(d.phone)}</a>${(function(){const wa=waRelanceCandidature(d);return wa?`<a data-wa-cand="${esc(d.uid)}" href="${esc(wa)}" target="_blank" rel="noopener" style="color:var(--teal-deep);font-weight:700;font-size:13px;white-space:nowrap">${I.whatsapp}&nbsp;WhatsApp</a>`:'';})()}${telStockeLu(d.phone).ok?'':`<span class="mini" style="color:var(--coral-deep);font-weight:700">${esc(telImpossibleTxt(d.phone))}</span>`}`:''}
             </div>
             <button class="uidtap" data-adm="copyuid:${d.uid}" title="Copier l'identifiant du compte">${I.copy} <span class="money">${esc(d.uid)}</span></button>
             ${(function(){const arme=(S.admDraftClient===d.uid);
