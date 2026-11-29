@@ -17,10 +17,13 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     await p.route('**/*', (r) => /gstatic|googleapis|firebase|cloudfunctions|google\.com/.test(r.request().url()) ? r.abort() : r.continue());
     await p.goto('file://' + path.join(RACINE, 'tests', 'harn', 'app.html'));
     await p.waitForFunction(() => window.__S && window.__render && window.__setFB);
+    // Le harnais cache la scène hors appli installée : sans ceci, tout mesure zéro.
+    await p.addStyleTag({ content: '.stage{display:block!important}.pad{opacity:1!important;animation:none!important}' });
     const r = await p.evaluate(async () => {
       window.__setFB({ auth: { currentUser: { uid: 'a', email: 'contact@ti-services.fr' } }, db: {},
         f: { doc: (_, c, id) => ({ path: c + '/' + id }), updateDoc: () => Promise.resolve(), setDoc: () => Promise.resolve(), getDoc: () => Promise.resolve({ exists: () => false, data: () => ({}) }) },
         fn: { httpsCallable: () => () => new Promise(() => {}) }, functions: {} });
+      document.body.classList.add('standalone'); const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none';
       const S = window.__S; S.lang = 'fr'; S.onboarded = true; S.guest = false; S.demoMode = false; S.persona = 'admin';
       S.account = { name: 'Admin', email: 'contact@ti-services.fr', uid: 'a', role: 'admin' };
       const t = Date.now() - 86400000;
@@ -37,7 +40,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
         await new Promise((r) => setTimeout(r, 30)); }
       const lien = (u) => { const a = document.querySelector('[data-wa-cand="' + u + '"]'); if (!a) return null;
         const url = new URL(a.href); const carte = a.closest('.card'); const ra = a.getBoundingClientRect(), rc = carte.getBoundingClientRect();
-        return { hote: url.host, num: url.pathname.slice(1), txt: url.searchParams.get('text') || '', cible: a.target, dedans: ra.left >= rc.left - 0.5 && ra.right <= rc.right + 0.5, deborde: document.documentElement.scrollWidth > window.innerWidth }; };
+        return { hote: url.host, num: url.pathname.slice(1), txt: url.searchParams.get('text') || '', cible: a.target, larg: Math.round(ra.width), dedans: ra.width > 0 && ra.left >= rc.left - 0.5 && ra.right <= rc.right + 0.5, deborde: document.documentElement.scrollWidth > window.innerWidth }; };
       return { k1: lien('k1'), k2: lien('k2'), k3: lien('k3'), k4: lien('k4'), carte: !!document.querySelector('[data-adm="draft2client:k4"]') };
     });
     await p.context().close(); return r;
@@ -60,7 +63,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(r.carte && r.k4 === null, 'la carte est là, sans lien WhatsApp');
   console.log('E — à 320 points');
   const e = await mesure(320);
-  ok(!!e.k1 && e.k1.dedans && !e.k1.deborde, 'le lien reste dans sa carte, la page ne déborde pas');
+  ok(!!e.k1 && e.k1.dedans && !e.k1.deborde, 'le lien est affiché (' + (e.k1 ? e.k1.larg : 0) + ' px de large) et reste dans sa carte, la page ne déborde pas');
   ok(!errs.length, 'aucune erreur JS' + (errs.length ? ' : ' + errs.slice(0, 2).join(' | ') : ''));
   await b.close();
   console.log(f ? f + ' ÉCHEC(S)' : 'TOUT EST VERT');
