@@ -914,6 +914,15 @@ function lienNomCoupe(v) {
    l'appeler « Supplément » fait lire deux dettes là où il y en a une.
    Rien de retenu (prestation d'avant le 27/10/2026) : on ne devine pas, on dit le seul
    fait dont on soit sûr — c'est un second paiement. */
+/* LE LIBELLÉ D'UNE LIGNE « SECOND PAIEMENT » DES VERSEMENTS (l'éditeur, 30/11/2026). Quand
+   le second paiement porte TOUTE la prestation (empreinte expirée, commande reprise), la
+   ligne est la prestation elle-même : « Ménage », pas « Prestation · Ménage », qui se
+   lisait comme un doublon de la ligne voisine. Un supplément garde son mot. */
+function libelleVersementComplement(r) {
+  r = r || {};
+  const svc = String(r.serviceName || r.service || 'Prestation');
+  return String(r.complementMotif || '') === 'hors-session' ? svc : (complementLibelle(r.complementMotif) + ' · ' + svc);
+}
 function complementLibelle(motif) {
   const m = String(motif || '');
   if (m === 'hors-session') return 'Prestation';
@@ -4614,6 +4623,7 @@ exports.payoutRetry = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
      le 26/10/2026, sur le lot qui venait de le poser. */
   let ecartees = 0;
   let sansObjet = 0;   // empreintes expirées, prestation réglée par le second paiement
+  let rembourses = 0;  // commandes rendues en totalité comme « non faites » : rien à verser
   // Les prestataires dont une ligne a été lue : leur somme sur la fiche se remet
   // d'aplomb à la fin (un refus devenu définitif quitte « mis de côté »).
   const aRecalculer = new Set();
@@ -4678,12 +4688,23 @@ exports.payoutRetry = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
          n'a pas forcément d'écriture au registre, donc la boucle ci-dessus ne l'a pas
          vue passer. */
       if (versementEcarte(r, reg)) { if (!cible) ecartees++; continue; }
+      // REMBOURSÉE EN TOTALITÉ COMME « NON FAITE » : plus rien à verser (même règle que
+      // refundOrder, pour les remboursements faits avant elle).
+      if (Array.isArray(r.refunds) && r.refunds.length
+        && IRR.rembourseeNonFaite(r.refunds, await montantDeLaCommande(db, d.id, r))) {
+        try { await d.ref.set({molliePayout: 'sans-objet'}, {merge: true}); } catch (e) { console.warn('payoutRetry remboursée demande', d.id, e); }
+        try { await db.collection('ledger').doc(d.id).set({molliePayout: 'sans-objet'}, {merge: true}); } catch (e) { console.warn('payoutRetry remboursée registre', d.id, e); }
+        if (r.providerUid) aRecalculer.add(r.providerUid);
+        rembourses++;
+        continue;
+      }
       const net = round2(Number(r.molliePayoutNet) || (reg ? Number(reg.netAmount) : 0) || 0);
       if (r.providerUid) aRecalculer.add(r.providerUid);
       const art = await ficheArtisan(db, r);
       let orgId = r.mollieOrgId || art.mollieOrgId || '';
       const ligne = {
         reqId: d.id, serviceName: String(r.serviceName || (reg && reg.serviceName) || r.service || 'Prestation'),
+        datePresta: MF.datePrestationISO({doneProAtMs: msDeTs(r.doneProAt), dateISO: r.dateISO}),
         providerName: String(r.providerName || (reg && reg.providerName) || ''), clientName: String(r.clientName || (reg && reg.clientName) || ''),
         net: net, invNo: String(r.saleInvoiceNo || (reg && reg.invNo) || ''), org: orgId ? 'oui' : 'non',
         motif: String(r.molliePayoutMotif || ''), etat: '', routes: -1, verse: false,
@@ -4788,6 +4809,14 @@ exports.payoutRetry = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
         const cle = 'c~' + d.id;
         if (cible && cible !== cle) continue;
         const r = d.data() || {};
+        if (Array.isArray(r.refunds) && r.refunds.length
+          && IRR.rembourseeNonFaite(r.refunds, await montantDeLaCommande(db, d.id, r))) {
+          try { await d.ref.set({complementPayout: 'sans-objet'}, {merge: true}); } catch (e) { console.warn('payoutRetry remboursée complément', d.id, e); }
+          try { await db.collection('ledger').doc(d.id).set({complementPayout: 'sans-objet'}, {merge: true}); } catch (_) {}
+          if (r.providerUid) aRecalculer.add(r.providerUid);
+          rembourses++;
+          continue;
+        }
         const montant = round2(Number(r.complementAmount) || 0);
         const net = (r.complementNet != null) ? round2(Number(r.complementNet) || 0)
           : round2(Math.max(0, montant - commissionDuComplement(r, montant)));
@@ -4796,7 +4825,8 @@ exports.payoutRetry = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
         let orgId = r.mollieOrgId || art.mollieOrgId || '';
         const ligne = {
           reqId: cle, genre: 'supplement',
-          serviceName: complementLibelle(r.complementMotif) + ' · ' + String(r.serviceName || r.service || 'Prestation'),
+          serviceName: libelleVersementComplement(r),
+          datePresta: MF.datePrestationISO({doneProAtMs: msDeTs(r.doneProAt), dateISO: r.dateISO}),
           providerName: String(r.providerName || ''), clientName: String(r.clientName || ''),
           net: net, invNo: String(r.saleInvoiceNo || ''), org: orgId ? 'oui' : 'non',
           motif: String(r.complementPayoutMotif || ''), etat: '', routes: -1, verse: false,
@@ -4882,7 +4912,7 @@ exports.payoutRetry = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
   const verses = bloques.filter((b) => b.verse).length;
   console.log('payoutRetry (' + (relance ? 'relance' : 'inventaire') + ') : ' + bloques.length
     + ' versement(s) bloqué(s), ' + verses + ' réglé(s), par ' + who);
-  return {bloques: bloques, verses: verses, ecartees: ecartees, sansObjet: sansObjet};
+  return {bloques: bloques, verses: verses, ecartees: ecartees, sansObjet: sansObjet, rembourses: rembourses};
 });
 
 /**
@@ -4952,6 +4982,15 @@ async function arrhesPctServeur(db, svcId) {
  * Jamais plus que ce qui a été réellement encaissé, remboursements précédents déduits.
  * Et si Mollie refuse, on garde SA raison mot pour mot : « refus » n'apprend rien.
  */
+/* LE MONTANT DE LA COMMANDE, tel que le registre l'a figé au règlement (ce que le client
+   a payé). Sans écriture au registre, on ne conclut rien : 0. */
+async function montantDeLaCommande(db, reqId, r) {
+  try {
+    const lg = await db.collection('ledger').doc(String(reqId)).get();
+    if (lg.exists) { const x = lg.data() || {}; return round2(Number(x.grossTotal) || Number(x.base) || 0); }
+  } catch (_) {}
+  return 0;
+}
 exports.refundOrder = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request) => {
   const who = (request.auth && request.auth.token && request.auth.token.email) || '';
   if (!who || who.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
@@ -4978,9 +5017,7 @@ exports.refundOrder = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
    *
    * La route du prestataire se reprend sur le MÊME paiement, donc le drapeau de
    * versement suit : `molliePayout` pour l'empreinte, `complementPayout` pour l'autre. */
-  const payId = String(r.molliePaymentId || r.complementPaymentId || '');
-  const champPayout = r.molliePaymentId ? 'molliePayout' : 'complementPayout';
-  if (!payId) {
+  if (!r.molliePaymentId && !r.complementPaymentId) {
     throw new HttpsError('failed-precondition', 'Aucun paiement encaissé sur cette prestation : rien n\'a été prélevé au client.');
   }
 
@@ -4988,6 +5025,23 @@ exports.refundOrder = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
   // capturée n'a rien prélevé : il n'y a rien à rendre, et le prétendre créerait une
   // dette imaginaire. On lit l'état réel chez Mollie plutôt que de faire confiance à
   // notre propre fiche, qui a déjà eu tort.
+  // ET ON LIT LES DEUX PAIEMENTS (IRR.paiementARembourser) : sur une commande reprise ou à
+  // l'empreinte expirée, c'est le second qui porte l'argent (l'éditeur, 30/11/2026).
+  let choix = null;
+  try {
+    const lire = async (id) => {
+      if (!id) return {id: '', statut: ''};
+      const q = await mollieApi('/payments/' + encodeURIComponent(id), 'GET');
+      return {id: id, statut: (q.ok && q.data) ? String(q.data.status || '') : ''};
+    };
+    const a = await lire(String(r.molliePaymentId || ''));
+    const b = (a.statut === 'paid') ? {id: '', statut: ''} : await lire(String(r.complementPaymentId || ''));
+    choix = IRR.paiementARembourser(a, b);
+  } catch (_) {
+    throw new HttpsError('unavailable', 'Mollie injoignable, réessayez dans un instant.');
+  }
+  const payId = choix ? choix.id : '';
+  const champPayout = choix ? choix.champ : 'molliePayout';
   let encaisse = 0; let orgId = String(r.mollieOrgId || '');
   try {
     const p = await mollieApi('/payments/' + encodeURIComponent(payId), 'GET');
@@ -5049,6 +5103,21 @@ exports.refundOrder = onCall({secrets: ['MOLLIE_ACCESS_TOKEN']}, async (request)
     await db.collection('ledger').doc(reqId).set({refundedTotal: cumul, refundMotif: motif,
       refundRepriseArtisan: ligne.repriseArtisan}, {merge: true});
   } catch (e) { console.warn('refundOrder écriture', e); }
+  // PLUS RIEN À VERSER quand toute la commande est rendue comme « non faite » : les
+  // versements encore en attente passent « sans-objet », sur la demande ET au registre —
+  // la liste des versements bloqués et le bandeau de dette lisent ces deux champs.
+  try {
+    const montantCommande = await montantDeLaCommande(db, reqId, r);
+    if (IRR.rembourseeNonFaite((r.refunds || []).concat([ligne]), montantCommande)) {
+      const patch = {};
+      ['molliePayout', 'complementPayout'].forEach((k) => { if (r[k] !== 'routed' && r[k] !== 'manuel' && (r[k] || k === 'molliePayout')) patch[k] = 'sans-objet'; });
+      if (Object.keys(patch).length) {
+        await ref.set(patch, {merge: true});
+        await db.collection('ledger').doc(reqId).set(patch, {merge: true});
+        if (r.providerUid) { try { await majNetMisDeCote(db, r.providerUid); } catch (_) {} }
+      }
+    }
+  } catch (e) { console.warn('refundOrder sans-objet', reqId, e); }
 
   console.log('refundOrder ' + reqId + ', ' + demande + ' € rendus (' + motif
     + (ligne.repriseArtisan ? ', part artisan reprise' : ', absorbé par Ti-Services') + ') par ' + who);

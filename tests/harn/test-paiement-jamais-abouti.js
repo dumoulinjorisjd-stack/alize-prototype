@@ -55,7 +55,7 @@ console.log('\n── ET LE MOTIF EST RETENU AU MOMENT DE PRÉLEVER ────
    l'éternité : c'est le câblage qui fait la correction, pas la fonction. */
 ok(/complementAmount: R\.horsSession, complementMotif: R\.motif, complementCommission/.test(SRV),
   'le prélèvement retient `complementMotif` à côté du montant');
-ok(/serviceName: complementLibelle\(r\.complementMotif\)/.test(SRV),
+ok(/serviceName: libelleVersementComplement\(r\)/.test(SRV) && /complementLibelle\(r\.complementMotif\) \+ ' · '/.test(SRV),
   'l\'écran des versements compose son libellé par la porte');
 ok(!/'Supplément · '/.test(SRV),
   'arrière : plus aucun « Supplément · » écrit en dur dans le serveur');

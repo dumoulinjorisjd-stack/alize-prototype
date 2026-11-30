@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='954';
+  const VERSION_APP='955';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -14378,6 +14378,9 @@
         :(versList.length?`<div class="mini" style="margin-top:11px;color:var(--muted)">${versNb} versement${versNb>1?'s':''} en attente · ${eur(versDu)} dû${versNb>1?'s':''} au total${versRien?(' · '+versRien+'&nbsp;ligne'+(versRien>1?'s':'')+' sans paiement abouti, rien à verser'):''}</div>
           ${versList.map(function(v){return `<div class="card" style="padding:13px;margin-top:9px">
             <div class="row between"><b style="font-size:14px">${esc(v.serviceName||'Prestation')}</b><span class="money" style="font-weight:700">${eur(Number(v.net)||0)}</span></div>
+            ${/* QUI ET QUAND (l'éditeur, 30/11/2026) : deux ménages d'une même cliente chez la
+                 même prestataire donnaient deux lignes identiques, lues comme un doublon. */''}
+            ${(v.clientName||v.datePresta)?`<div class="mini" data-vers-qui="${esc(v.reqId)}" style="margin-top:3px;color:var(--ink)">${esc([v.clientName||'',v.datePresta?('prestation du '+fmtLong(v.datePresta)):''].filter(Boolean).join(' · '))}</div>`:''}
             <div class="mini" style="margin-top:3px">${esc(v.providerName||'—')}${v.invNo?(' · '+esc(v.invNo)):''}${v.etat?(' · état Mollie&nbsp;: '+esc(v.etat)):''}</div>
             ${(v.tente===false&&!rienADonner(v))?`<div class="mini" style="margin-top:6px;color:var(--coral-deep)"><b>Le partage n'a jamais été tenté</b> pour cette prestation&nbsp;: aucun état n'a été enregistré. Elle n'apparaissait nulle part, ni ici, ni comme versée. «&nbsp;Réessayer&nbsp;» interroge Mollie et la remet dans le circuit.</div>`:''}
             ${(v.motif&&!rienADonner(v))?`<div class="mini" style="margin-top:6px;color:var(--coral-deep)"><b>Réponse de Mollie&nbsp;:</b> ${esc(v.motif)}</div>`:''}
@@ -14407,6 +14410,7 @@
           <p class="mini" style="margin-top:8px;color:var(--muted)">Chaque tentative interroge Mollie&nbsp;: état réel du paiement, versements déjà partis, et motif exact du refus. Rien n’est perdu, le rattrapage repart aussi tout seul dès que Mollie ouvre les virements du prestataire.</p>`
         :`<div class="banner good" style="margin-top:12px">${I.check}<span>Aucun&nbsp;: tous les prestataires ont reçu leur net.</span></div>
           ${vers.sansObjet?`<div class="mini" style="margin-top:8px;color:var(--muted)">${vers.sansObjet} empreinte${vers.sansObjet>1?'s':''} expirée${vers.sansObjet>1?'s':''}, prestation réglée par le second paiement : rien à verser.</div>`:''}
+          ${vers.rembourses?`<div class="mini" data-vers-rembourses style="margin-top:6px;color:var(--muted)">${vers.rembourses} commande${vers.rembourses>1?'s':''} remboursée${vers.rembourses>1?'s':''} en totalité comme non faite${vers.rembourses>1?'s':''} : rien à verser.</div>`:''}
           ${vers.ecartees?`<div class="mini" style="margin-top:8px;color:var(--muted)">${vers.ecartees} prestation${vers.ecartees>1?'s':''} écartée${vers.ecartees>1?'s':''} des comptes n'appara\u00eet${vers.ecartees>1?'ssent':''} pas ici\u00a0: aucun net n'est d\u00fb. Carte «\u00a0Retrouver une facture\u00a0» pour les revoir ou les r\u00e9int\u00e9grer.</div>`:''}
           <button class="btn ghost sm" data-adm="vers-scan" style="margin-top:12px">${I.search}&nbsp;Revérifier</button>`)}`;
     return `<div class="pad">
@@ -21869,7 +21873,7 @@
             const reste=(S.adminVers.list||[]).filter(function(v){return v.reqId!==cible;});
             const neuve=list.filter(function(v){return v.reqId===cible&&!v.verse;});
             S.adminVers=Object.assign({},S.adminVers,{list:reste.concat(neuve)});
-          } else S.adminVers={loaded:true,list:list.filter(function(v){return !v.verse;}),ecartees:Number(d.ecartees)||0,sansObjet:Number(d.sansObjet)||0};
+          } else S.adminVers={loaded:true,list:list.filter(function(v){return !v.verse;}),ecartees:Number(d.ecartees)||0,sansObjet:Number(d.sansObjet)||0,rembourses:Number(d.rembourses)||0};
           if(relance){
             const n=Number(d.verses)||0;
             if(n)toast(n+' versement'+(n>1?'s':'')+' parti'+(n>1?'s':'')+' ✓');

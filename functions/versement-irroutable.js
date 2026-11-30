@@ -134,4 +134,32 @@ function jambeSansObjet(e) {
   return STATUTS_SANS_ARGENT.indexOf(s) >= 0 && String(e.complementStatus || '') === 'paye';
 }
 
-module.exports = {STATUTS_SANS_ARGENT, jambeSansObjet, ISSUE_LIAISON, REGLE_MOLLIE, LIBERER_REFUS, refusDefinitif, jambeRetentable, routesDecider, libererDecider, montantLiberable, orgPlateforme, ORG_PLATEFORME, round2};
+/* UNE COMMANDE REMBOURSÉE EN TOTALITÉ COMME « PRESTATION NON FAITE » N'A PLUS RIEN À
+   VERSER (l'éditeur, 30/11/2026). Le remboursement l'inscrivait sur la demande, mais
+   « Versements prestataires bloqués » continuait d'annoncer le net « dû » : on aurait
+   viré au prestataire une prestation que le client a récupérée. Un geste commercial, lui,
+   laisse sa part au prestataire : il ne compte pas ici. On ne devine rien : il faut un
+   montant de commande connu, et des remboursements « non faite » qui le couvrent. */
+function rembourseeNonFaite(refunds, montant) {
+  const m = round2(Number(montant) || 0);
+  if (!(m > 0.009) || !Array.isArray(refunds)) return false;
+  const rendu = round2(refunds.reduce((t, x) => t + ((x && x.motif === 'non_faite') ? (Number(x.montant) || 0) : 0), 0));
+  return rendu >= m - 0.009;
+}
+
+/* LE PAIEMENT QUI PORTE L'ARGENT. Une commande reprise, ou dont l'empreinte a expiré, est
+   réglée par son SECOND paiement : l'empreinte, annulée, n'a rien débité. Rembourser
+   « le paiement de la commande » visait l'empreinte, et Mollie répondait « rien à
+   rembourser » sur une prestation bel et bien payée. On prend celui que Mollie dit
+   « paid » — le principal d'abord, le second ensuite ; sinon le principal, pour que
+   Mollie dise lui-même pourquoi. */
+function paiementARembourser(principal, second) {
+  const a = principal || {}, b = second || {};
+  const paye = (x) => !!x.id && String(x.statut || '').toLowerCase() === 'paid';
+  if (paye(a)) return {id: a.id, champ: 'molliePayout'};
+  if (paye(b)) return {id: b.id, champ: 'complementPayout'};
+  if (a.id) return {id: a.id, champ: 'molliePayout'};
+  return b.id ? {id: b.id, champ: 'complementPayout'} : null;
+}
+
+module.exports = {rembourseeNonFaite, paiementARembourser, STATUTS_SANS_ARGENT, jambeSansObjet, ISSUE_LIAISON, REGLE_MOLLIE, LIBERER_REFUS, refusDefinitif, jambeRetentable, routesDecider, libererDecider, montantLiberable, orgPlateforme, ORG_PLATEFORME, round2};
