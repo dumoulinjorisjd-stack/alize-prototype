@@ -23,8 +23,10 @@ console.log('A — le registre sait ce qui est parti, et ce qui ne l’est pas')
    arrhes) et inscrit le même patch au registre. Un site de moins, une jambe de plus. */
 /* SIX DEPUIS LE 24/11/2026 : la vérification des versements inscrit aussi « sans objet »
    (empreinte expirée, prestation réglée par le second paiement — IRR.jambeSansObjet). */
-ok((fn.match(/collection\('ledger'\)\.doc\([^)]*\)\.set\(\{molliePayout:/g) || []).length === 6,
-  'six endroits écrivent le versement en clair au registre (dont l’indemnité d’annulation et « sans objet »)');
+/* SEPT DEPUIS LE 30/11/2026 (v955) : une commande remboursée en totalité comme « non
+   faite » n'a plus rien à verser — l'inventaire l'inscrit « sans objet » (IRR.rembourseeNonFaite). */
+ok((fn.match(/collection\('ledger'\)\.doc\([^)]*\)\.set\(\{molliePayout:/g) || []).length === 7,
+  'sept endroits écrivent le versement en clair au registre (dont l’indemnité d’annulation, « sans objet » et la commande remboursée)');
 ok(/patch\[j\.champ\] = routed \? 'routed' : 'unrouted'/.test(fn)
   && /collection\('ledger'\)\.doc\(reqId\)\.set\(patch, \{merge: true\}\)/.test(fn),
   'et le sixième est la porte du règlement, qui inscrit chaque jambe au registre');
@@ -38,8 +40,9 @@ ok(/collection\('ledger'\)\.doc\(reqId\)\.set\(\{molliePayout: 'manuel'\}/.test(
 /* SIX, DEPUIS LE 09/11/2026 : le ratissage du second paiement sans état
    (`ratisserComplementsSansEtat`) décide lui aussi d'un versement — « dû » ou « déjà
    versé », d'après ce que Mollie répond — et l'inscrit au registre comme les cinq autres. */
-ok((fn.match(/collection\('ledger'\)\.doc\([^)]*\)\.set\(\{complementPayout:/g) || []).length === 6,
-  'les six endroits qui décident du versement d’un supplément l’inscrivent au registre');
+/* SEPT DEPUIS LE 30/11/2026 (v955) : la commande remboursée « non faite », côté second paiement. */
+ok((fn.match(/collection\('ledger'\)\.doc\([^)]*\)\.set\(\{complementPayout:/g) || []).length === 7,
+  'les sept endroits qui décident du versement d’un supplément l’inscrivent au registre');
 ok(/async function ratisserComplementsSansEtat[\s\S]*?collection\('ledger'\)\.doc\(d\.id\)\.set\(\{complementPayout: dec\.etat/.test(fn),
   'dont le ratissage du second paiement sans état');
 ok(/collection\('ledger'\)\.doc\(reqId\)\.set\(\{complementPayout: 'manuel'\}/.test(fn),

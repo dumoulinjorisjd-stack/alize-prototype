@@ -185,9 +185,12 @@ ok(OP.indexOf("if (!mollieApiConfigured()) return") < OP.indexOf('cardSetupPayme
 // 4. Le remboursement suit l'argent, où qu'il soit.
 const rf0 = srv.indexOf('exports.refundOrder');
 const RF = srv.slice(rf0, srv.indexOf('exports.', rf0 + 40));
-ok(/const payId = String\(r\.molliePaymentId \|\| r\.complementPaymentId \|\| ''\)/.test(RF),
+/* DEPUIS LE 30/11/2026 (v955), LE PAIEMENT QUI PORTE L'ARGENT SE DÉCIDE PAR UNE PORTE :
+   « l'empreinte si elle existe » remboursait l'empreinte ANNULÉE d'une commande reprise,
+   réglée par son second paiement. IRR.paiementARembourser prend celui que Mollie dit payé. */
+ok(/IRR\.paiementARembourser\(a, b\)/.test(RF) && /const payId = choix \? choix\.id : ''/.test(RF),
   'le remboursement prend le paiement qui PORTE l\'argent');
-ok(/const champPayout = r\.molliePaymentId \? 'molliePayout' : 'complementPayout'/.test(RF),
+ok(/const champPayout = choix \? choix\.champ : 'molliePayout'/.test(RF),
   'et la reprise de route suit le même paiement');
 ok(/encodeURIComponent\(payId\) \+ '\/refunds'/.test(RF), 'le remboursement est posé sur CE paiement');
 ok(!/encodeURIComponent\(r\.molliePaymentId\)/.test(RF), 'et plus jamais sur l\'empreinte seule');
