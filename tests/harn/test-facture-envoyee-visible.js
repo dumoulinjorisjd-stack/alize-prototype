@@ -70,6 +70,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   const C = await scene({ art: 'karla', mode: 'doc', inv: '2026-0110' });
   ok(C.doc && /2026-0110/.test(C.txt) && /112,00/.test(C.txt), 'il s’ouvre, avec son numéro et son montant');
   ok(!/Rembourser le client/.test(C.txt) && /hors comptes/.test(C.txt), 'sans « Rembourser », avec le bandeau hors comptes');
+  ok(/Saint-Barthélemy/.test(C.txt) && !/Saint-Barthélemy, Saint-Barthélemy/.test(C.txt), 'lieu du client sans quartier : « Saint-Barthélemy » une seule fois');
 
   console.log('D — les comptes restent calqués sur Mollie');
   const D = await scene({ art: 'pro1', mode: 'comm' });
