@@ -3,7 +3,8 @@
    B. les quatre étapes faites : « il ne reste qu'à l'envoyer » ;
    C. dossier sans jalons : message sans étape inventée ;
    D. sans numéro : aucun lien (contrôle) ;
-   E. à 320 points, le lien reste dans sa carte. */
+   E. à 320 points, le lien reste dans sa carte ;
+   F. l'e-mail porte le MÊME message (objet + corps), y compris sans numéro. */
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright-core');
 const RACINE = path.resolve(__dirname, '..', '..');
@@ -44,7 +45,10 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
       const lien = (u) => { const a = document.querySelector('[data-wa-cand="' + u + '"]'); if (!a) return null;
         const url = new URL(a.href); const carte = a.closest('.card'); const ra = a.getBoundingClientRect(), rc = carte.getBoundingClientRect();
         return { hote: url.host, num: url.pathname.slice(1), txt: url.searchParams.get('text') || '', cible: a.target, larg: Math.round(ra.width), dedans: ra.width > 0 && ra.left >= rc.left - 0.5 && ra.right <= rc.right + 0.5, deborde: document.documentElement.scrollWidth > window.innerWidth }; };
-      return { k1: lien('k1'), k2: lien('k2'), k3: lien('k3'), k4: lien('k4'), k5: lien('k5'), k6: lien('k6'), k7: lien('k7'), carte: !!document.querySelector('[data-adm="draft2client:k4"]') };
+      const mel = (uid) => { const a = document.querySelector('[data-mail-cand="' + uid + '"]'); if (!a) return null;
+        const h = a.getAttribute('href'); const q = new URLSearchParams(h.split('?')[1] || '');
+        return { dest: h.split('?')[0], objet: q.get('subject') || '', corps: q.get('body') || '' }; };
+      return { m1: mel('k1'), m4: mel('k4'), m7: mel('k7'), k1: lien('k1'), k2: lien('k2'), k3: lien('k3'), k4: lien('k4'), k5: lien('k5'), k6: lien('k6'), k7: lien('k7'), carte: !!document.querySelector('[data-adm="draft2client:k4"]') };
     });
     await p.context().close(); return r;
   };
@@ -69,6 +73,12 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(!!r.k3 && k3.num === '590690112233' && !/étape|il ne reste/.test(k3.txt), 'message sans étape inventée');
   console.log('D — sans numéro (contrôle)');
   ok(r.carte && r.k4 === null, 'la carte est là, sans lien WhatsApp');
+  console.log('F — l’e-mail');
+  const m1 = r.m1 || { corps: '' }, m4 = r.m4 || { corps: '' }, m7 = r.m7 || { corps: '' };
+  ok(m1.dest === 'mailto:karla@gmail.com' && m1.objet === 'Votre inscription Ti-Services', 'adresse et objet (' + m1.dest + ' / ' + m1.objet + ')');
+  ok(m1.corps !== '' && m1.corps === k1.txt, 'le corps de l’e-mail est le message WhatsApp, mot pour mot');
+  ok(/^Bonjour Sans, /.test(m4.corps) && /reprenez/.test(m4.corps), 'sans numéro : l’e-mail porte le message (' + m4.corps.slice(0, 40) + ')');
+  ok(/n’est pas terminée\. Vous/.test(m7.corps), 'quatre étapes manquent : même phrase que WhatsApp');
   console.log('E — à 320 points');
   const e = await mesure(320);
   ok(!!e.k1 && e.k1.dedans && !e.k1.deborde, 'le lien est affiché (' + (e.k1 ? e.k1.larg : 0) + ' px de large) et reste dans sa carte, la page ne déborde pas');

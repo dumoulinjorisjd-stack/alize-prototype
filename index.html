@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='952';
+  const VERSION_APP='953';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -12578,9 +12578,8 @@
      sans détailler. Le dossier est gardé côté serveur (`proDraft`) : il se
      reprend depuis n'importe quel appareil, avec le même compte. Sans numéro
      composable, aucun lien (un `wa.me/` vide mène à l'accueil de WhatsApp). */
-  function waRelanceCandidature(d){
-    const brut=String((d&&d.phone)||'').trim();
-    if(digits(brut).length<6)return '';
+  // UNE SEULE PORTE POUR LE MESSAGE : WhatsApp et l'e-mail disent la même chose.
+  function messageRelanceCandidature(d){
     const mot=String((d&&d.name)||'').trim().split(/\s+/)[0]||'';
     const prenom=mot?mot.charAt(0).toUpperCase()+mot.slice(1):'';
     const manque=(d&&d.jalonsPro)?PRO_ETAPES.filter(function(e){return !d.jalonsPro[e[0]];}):null;
@@ -12590,9 +12589,23 @@
     const ou=!manque?'':(manque.length===0?' : votre dossier est rempli, il ne reste qu’à l’envoyer'
       :(manque.length===1?' : il ne manque que l’étape '+noms[0]
       :(manque.length<=3?' : il reste les étapes '+noms.slice(0,-1).join(', ')+' et '+noms[noms.length-1]:'')));
-    const txt='Bonjour'+(prenom?' '+prenom:'')+', votre inscription comme prestataire sur Ti-Services n’est pas terminée'+ou
+    return 'Bonjour'+(prenom?' '+prenom:'')+', votre inscription comme prestataire sur Ti-Services n’est pas terminée'+ou
       +'. Vous la reprenez où vous l’avez laissée sur https://ti-services.fr, en vous connectant avec le même compte. Une question ? Répondez à ce message.';
-    return 'https://wa.me/'+waNumber(brut)+'?text='+encodeURIComponent(txt);
+  }
+  function waRelanceCandidature(d){
+    const brut=String((d&&d.phone)||'').trim();
+    if(digits(brut).length<6)return '';
+    return 'https://wa.me/'+waNumber(brut)+'?text='+encodeURIComponent(messageRelanceCandidature(d));
+  }
+  /* ET PAR E-MAIL QUAND ON N'A PAS SON NUMÉRO (l'éditeur, 30/11/2026, devant trois
+     candidatures sans téléphone : « je ne vois pas le bouton WhatsApp »). Ceux qui
+     s'arrêtent avant la première étape n'ont jamais tapé de numéro ; leur adresse, elle,
+     est toujours là. Le lien ouvrait un e-mail avec l'objet seul : il porte maintenant
+     le même message, prêt à partir. */
+  function mailRelanceCandidature(d){
+    const mail=String((d&&d.email)||'').trim();
+    if(!/.+@.+\..+/.test(mail))return '';
+    return 'mailto:'+mail+'?subject='+encodeURIComponent('Votre inscription Ti-Services')+'&body='+encodeURIComponent(messageRelanceCandidature(d));
   }
   /* Un mur dit ce qu'il sait de SES occupants, et le nombre se déplie en NOMS : une
      relance se fait compte par compte, pas sur un chiffre. L'ordre est celui de
@@ -13883,7 +13896,7 @@
                 return `<span class="chip ${ok?'good':'coral'}" style="flex:none;font-size:10.5px;padding:3px 8px">${ok?I.check:''} ${esc(e[1])}</span>`;}).join('')}</div>
                 <div class="mini" style="margin-top:4px;color:${manque.length===1?'var(--coral-deep)':'var(--muted)'};font-weight:${manque.length===1?'700':'400'}">${faits.length} étape${faits.length>1?'s':''} sur 4${manque.length===1?` — il ne manque que « ${esc(manque[0][1])} »`:''}</div>`;})()}
             <div class="row" style="gap:10px;margin-top:7px;flex-wrap:wrap">
-              ${d.email?`<a href="mailto:${esc(d.email)}?subject=${encodeURIComponent('Votre inscription Ti-Services')}" style="color:var(--teal-deep);font-weight:700;font-size:13px;word-break:break-all">${I.mail||''} ${esc(d.email)}</a>`:`<span class="mini">E-mail inconnu</span>`}
+              ${d.email?`<a data-mail-cand="${esc(d.uid)}" href="${esc(mailRelanceCandidature(d)||('mailto:'+d.email))}" style="color:var(--teal-deep);font-weight:700;font-size:13px;word-break:break-all">${I.mail||''} ${esc(d.email)}</a>`:`<span class="mini">E-mail inconnu</span>`}
               ${d.phone?`<a href="tel:${telClean(d.phone)}" style="color:var(--teal-deep);font-weight:700;font-size:13px">${esc(d.phone)}</a>${(function(){const wa=waRelanceCandidature(d);return wa?`<a data-wa-cand="${esc(d.uid)}" href="${esc(wa)}" target="_blank" rel="noopener" style="color:var(--teal-deep);font-weight:700;font-size:13px;white-space:nowrap">${I.whatsapp}&nbsp;WhatsApp</a>`:'';})()}${telStockeLu(d.phone).ok?'':`<span class="mini" style="color:var(--coral-deep);font-weight:700">${esc(telImpossibleTxt(d.phone))}</span>`}`:''}
             </div>
             <button class="uidtap" data-adm="copyuid:${d.uid}" title="Copier l'identifiant du compte">${I.copy} <span class="money">${esc(d.uid)}</span></button>
