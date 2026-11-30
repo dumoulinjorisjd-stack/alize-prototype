@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='953';
+  const VERSION_APP='954';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -14150,8 +14150,17 @@
   function adminLedgerGroups(){
     const by={},r2=function(n){return Math.round(n*100)/100;};
     const reel=!(S.demoMode||isDemo());
-    (S.adminLedger||[]).forEach(function(e){if(!((e.commissionAmount||0)>0)||e.exclu)return;if(reel&&e.mollieEncaisse!==true)return;const k=e.providerUid||e.providerName||e.reqId;if(!by[k])by[k]={id:e.providerUid||k,uid:e.providerUid||'',name:e.providerName||'Artisan',entries:[],gross:0,comm:0,net:0};const g=by[k];g.entries.push(e);g.gross+=(e.grossTotal||e.base||0);g.comm+=(e.commissionAmount||0);g.net+=(e.netAmount||0);});
-    return Object.keys(by).map(function(k){const g=by[k];return {a:{id:g.id,uid:g.uid,name:g.name},c:{count:g.entries.length,gross:r2(g.gross),comm:r2(g.comm),net:r2(g.net)},entries:g.entries};});
+    /* UNE FACTURE ENVOYÉE AU CLIENT SE VOIT CHEZ SON PRESTATAIRE (l'éditeur, 30/11/2026 :
+       « à partir du moment où la facture est envoyée au client, il faut qu'elle
+       apparaisse »). Le client avait payé, reçu sa facture par e-mail, et « Factures par
+       artisan » ne la montrait pas : la liste ne gardait que ce que Mollie avait déjà
+       confirmé (`mollieEncaisse`), ce qui n'arrive qu'au rapprochement.
+       DEUX CHOSES DISTINCTES, DEUX RÈGLES. La facture numérotée PARAÎT dès qu'elle
+       existe ; les COMPTES (CA, commission, net, facture de commission, justificatif)
+       restent calqués sur Mollie, comme décidé. Une facture pas encore encaissée est
+       donc listée et signalée, jamais additionnée. */
+    (S.adminLedger||[]).forEach(function(e){if(!((e.commissionAmount||0)>0)||e.exclu)return;const compte=!reel||e.mollieEncaisse===true;if(!compte&&!e.invNo)return;const k=e.providerUid||e.providerName||e.reqId;if(!by[k])by[k]={id:e.providerUid||k,uid:e.providerUid||'',name:e.providerName||'Artisan',entries:[],n:0,attente:0,gross:0,comm:0,net:0};const g=by[k];g.entries.push(e);if(!compte){g.attente++;return;}g.n++;g.gross+=(e.grossTotal||e.base||0);g.comm+=(e.commissionAmount||0);g.net+=(e.netAmount||0);});
+    return Object.keys(by).map(function(k){const g=by[k];return {a:{id:g.id,uid:g.uid,name:g.name},c:{count:g.n,attente:g.attente,gross:r2(g.gross),comm:r2(g.comm),net:r2(g.net)},entries:g.entries};});
   }
   // Groupes affichés : registre serveur si disponible, sinon repli sur les historiques.
   function adminCommissionGroups(){const lg=adminLedgerGroups();if(!(S.demoMode||isDemo()))return lg;return lg.length?lg:adminInvoiceArts();}
@@ -14161,7 +14170,7 @@
     const g=adminLedgerGroups().find(function(x){return x.a.id===artId;});
     if(g){const doc=(S.adminArtisans||[]).find(function(x){return x.id===artId||x.uid===artId;});
       return {name:g.a.name,uid:g.a.uid||artId,siret:(doc&&doc.siret)||'',type:(doc&&doc.type)||'entreprise',statusType:(doc&&doc.statusType)||'',legalForm:(doc&&doc.legalForm)||'',comm:g.c.comm,gross:g.c.gross,net:g.c.net,count:g.c.count,
-        lines:g.entries.map(function(e){return {invNo:e.invNo||'',dateISO:e.dateISO||'',svc:e.service,svcName:e.serviceName||svcName(e.service),client:e.clientName||'',clientZone:'',unit:e.unit||'h',duration:e.hours||0,rate:e.rate||0,gross:e.grossTotal||e.base||0,pct:e.commissionPct||0,commission:e.commissionAmount||0,net:e.netAmount||0,rateFlag:!!e.rateFlag,reqId:e.reqId||e.id||'',refundedTotal:Number(e.refundedTotal)||0};})};}
+        lines:g.entries.map(function(e){return {invNo:e.invNo||'',dateISO:e.dateISO||'',svc:e.service,svcName:e.serviceName||svcName(e.service),client:e.clientName||'',clientZone:'',unit:e.unit||'h',duration:e.hours||0,rate:e.rate||0,gross:e.grossTotal||e.base||0,pct:e.commissionPct||0,commission:e.commissionAmount||0,net:e.netAmount||0,rateFlag:!!e.rateFlag,reqId:e.reqId||e.id||'',refundedTotal:Number(e.refundedTotal)||0,encaisse:(S.demoMode||isDemo())||e.mollieEncaisse===true,etatMollie:mollieEtatTxt(e)};})};}
     const a=adminFactArt();if(!a)return null;const c=commMonthly(a.history);
     return {name:a.name,uid:a.uid||a.id,siret:a.siret||'',type:a.type||'entreprise',statusType:a.statusType||'',legalForm:a.legalForm||'',comm:c.comm,gross:c.gross,net:c.net,count:c.count,
       lines:c.list.map(function(x){return {invNo:x.h.invNo||'',dateISO:x.h.dateISO||'',svc:x.h.svc,svcName:svcName(x.h.svc),client:x.h.clientFull||x.h.client||'',clientZone:x.h.clientZone||'',unit:x.h.unit||'h',duration:x.h.duration||0,rate:x.h.rate||0,gross:x.b.gross,pct:x.b.pct,commission:x.b.commission,net:x.b.net};})};
@@ -14228,8 +14237,9 @@
     const totGross=round2(groups.reduce(function(t,x){return t+x.c.gross;},0));
     const chip=function(cls,txt){return `<span class="chip ${cls}" style="flex:none">${txt}</span>`;};
     const cards=groups.length?groups.map(function(x){return `<div class="card" style="padding:14px;margin-top:10px">
-        <div class="row between"><b style="font-size:14px">${esc(x.a.name)}</b><span class="chip good">${x.c.count} mission${x.c.count>1?'s':''}</span></div>
+        <div class="row between"><b style="font-size:14px">${esc(x.a.name)}</b><span class="chip ${x.c.count?'good':'grey'}">${x.c.count} mission${x.c.count>1?'s':''}</span></div>
         <div class="mini" style="margin-top:4px">CA ${eur(x.c.gross)} · commission ${eur(x.c.comm)} · net ${eur(x.c.net)}</div>
+        ${x.c.attente?`<div class="mini" data-art-attente="${esc(x.a.id)}" style="margin-top:5px;color:var(--coral-deep);font-weight:700">${I.clock} ${x.c.attente} facture${x.c.attente>1?'s':''} envoyée${x.c.attente>1?'s':''} pas encore encaissée${x.c.attente>1?'s':''} par Mollie, hors comptes</div>`:''}
         <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn primary sm" style="width:auto;padding:8px 12px" data-adm="fact-comm:${x.a.id}">${I.card}&nbsp;Facture de commission</button><button class="btn ghost sm" style="width:auto;padding:8px 12px" data-adm="fact-mandat:${x.a.id}">${I.card}&nbsp;Factures prestations</button></div>
       </div>`;}).join(''):`<div class="card" style="padding:20px;text-align:center;color:var(--muted);margin-top:10px">Aucune prestation réglée ce mois, les factures apparaîtront ici.</div>`;
     // ── Corps des cartes repliables ──
@@ -14471,7 +14481,8 @@
   }
   function adminCommInvoiceView(){
     const d=adminArtLines(S.admin.fact&&S.admin.fact.art);if(!d)return adminInvoices();
-    const rows=d.count?d.lines.map(function(x){return `<tr><td>${fmtLong(x.dateISO)}</td><td>${esc(x.svcName)}, ${esc(x.client||'')}</td><td class="r">${eur(x.gross)}</td><td class="r">${x.pct} %</td><td class="r">${eur(x.commission)}</td></tr>`;}).join(''):`<tr><td colspan="5" style="text-align:center;color:#888;padding:14px">Aucune commission.</td></tr>`;
+    // La facture de commission ne porte QUE ce que Mollie a encaissé (`d.count`, `d.comm`).
+    const rows=d.count?d.lines.filter(function(x){return x.encaisse!==false;}).map(function(x){return `<tr><td>${fmtLong(x.dateISO)}</td><td>${esc(x.svcName)}, ${esc(x.client||'')}</td><td class="r">${eur(x.gross)}</td><td class="r">${x.pct} %</td><td class="r">${eur(x.commission)}</td></tr>`;}).join(''):`<tr><td colspan="5" style="text-align:center;color:#888;padding:14px">Aucune commission.</td></tr>`;
     return `<div class="pad">
       <div class="row between noprint" style="margin-top:6px;gap:8px"><button class="reset" data-adm="fact-back">← Retour</button><button class="btn primary" data-act="print-invoice" style="width:auto;padding:10px 16px">${I.card}&nbsp;Enregistrer / Imprimer</button></div>
       <div id="invoiceDoc"><div class="inv">
@@ -14486,7 +14497,7 @@
   }
   function adminArtInvoices(){
     const d=adminArtLines(S.admin.fact&&S.admin.fact.art);if(!d)return adminInvoices();
-    const rows=d.lines.length?d.lines.map(function(x){return `<button class="card" style="padding:13px;margin-top:9px;width:100%;text-align:left;display:block" data-adm="fact-doc:${S.admin.fact.art}:${esc(x.invNo)}"><div class="row between"><b style="font-size:14px">${esc(x.svcName)}${x.rateFlag?` <span class="chip coral">⚠ tarif</span>`:''}</b><span class="money" style="font-weight:700">${eur(x.gross)}</span></div><div class="mini" style="margin-top:3px">${fmtLong(x.dateISO)} · ${esc(x.client||'')} · Facture ${esc(x.invNo||'—')}</div></button>`;}).join(''):`<div class="card" style="padding:18px;text-align:center;color:var(--muted);margin-top:9px">Aucune facture.</div>`;
+    const rows=d.lines.length?d.lines.map(function(x){return `<button class="card" style="padding:13px;margin-top:9px;width:100%;text-align:left;display:block" data-adm="fact-doc:${S.admin.fact.art}:${esc(x.invNo)}"><div class="row between"><b style="font-size:14px">${esc(x.svcName)}${x.rateFlag?` <span class="chip coral">⚠ tarif</span>`:''}</b><span class="money" style="font-weight:700">${eur(x.gross)}</span></div><div class="mini" style="margin-top:3px">${fmtLong(x.dateISO)} · ${esc(x.client||'')} · Facture ${esc(x.invNo||'—')}</div>${x.encaisse===false?`<div class="mini" style="margin-top:5px"><span class="chip warn" data-fact-attente="${esc(x.invNo||'')}">${I.clock} ${esc(x.etatMollie||'')}</span> <span style="color:var(--muted)">· hors comptes</span></div>`:''}</button>`;}).join(''):`<div class="card" style="padding:18px;text-align:center;color:var(--muted);margin-top:9px">Aucune facture.</div>`;
     return `<div class="pad"><button class="reset" data-adm="fact-back" style="margin:10px 0 6px">← Retour</button>
       <span class="eyebrow">Factures prestations (mandat)</span><div class="h-hello">${esc(d.name)}</div>
       <p class="sub" style="margin-top:6px">Factures établies par Ti-Services au nom et pour le compte du prestataire.</p>${rows}
@@ -14554,7 +14565,7 @@
         <div class="row between sec"><span class="mut">Total réglé</span><span class="tot">${eur(x.gross)}</span></div>
         <div class="legal">TVA non applicable, Saint-Barthélemy (COM). Facture établie par Ti-Services au nom et pour le compte du prestataire (mandat de facturation, art. 289 du CGI).</div>
       </div></div>
-      ${adminRembBloc(x)}
+      ${x.encaisse===false?`<div class="banner warn noprint" style="margin-top:14px">${I.clock}<span><b>${esc(x.etatMollie||'')}</b> · hors comptes. Elle y entrera dès que Mollie confirmera l'encaissement (rapprochement chaque matin, ou « Rapprocher avec Mollie »).</span></div>`:adminRembBloc(x)}
       <div style="height:12px"></div></div>`;
   }
   function adminInvoicesRouter(){
