@@ -162,4 +162,19 @@ function paiementARembourser(principal, second) {
   return b.id ? {id: b.id, champ: 'complementPayout'} : null;
 }
 
-module.exports = {rembourseeNonFaite, paiementARembourser, STATUTS_SANS_ARGENT, jambeSansObjet, ISSUE_LIAISON, REGLE_MOLLIE, LIBERER_REFUS, refusDefinitif, jambeRetentable, routesDecider, libererDecider, montantLiberable, orgPlateforme, ORG_PLATEFORME, round2};
+/* LE GESTE QU'APPELLE UN VERSEMENT BLOQUÉ, selon sa cause (l'éditeur, 02/12/2026 : le
+   rapport du matin conseillait « vérifier l'onboarding puis re-router » sur un paiement
+   que Mollie ne versera jamais). Trois causes ne se re-routent pas — un paiement reçu
+   avant toute liaison du prestataire (REGLE_MOLLIE), le refus définitif, et le paiement
+   que le partage ne connaît plus (« Payment not found ») : virement à la main. Tout autre
+   refus se retente. Rend {geste: 'main'|'reessayer', raison} ; la raison est du TEXTE. */
+function gesteVersement(e) {
+  e = e || {};
+  const motif = String(e.motif || '');
+  if (e.issue === 'no_org') return {geste: 'main', raison: 'aucun compte Mollie connecté au moment du paiement : Mollie ne le versera jamais'};
+  if (e.issue === ISSUE_LIAISON || refusDefinitif(motif)) return {geste: 'main', raison: REGLE_MOLLIE};
+  if (/payment not found|no payment exists/i.test(motif)) return {geste: 'main', raison: 'Mollie ne peut plus partager ce paiement (' + motif.slice(0, 80) + ')'};
+  return {geste: 'reessayer', raison: 'refus de Mollie' + (motif ? ' : ' + motif.slice(0, 120) : ' sans explication')};
+}
+
+module.exports = {gesteVersement, rembourseeNonFaite, paiementARembourser, STATUTS_SANS_ARGENT, jambeSansObjet, ISSUE_LIAISON, REGLE_MOLLIE, LIBERER_REFUS, refusDefinitif, jambeRetentable, routesDecider, libererDecider, montantLiberable, orgPlateforme, ORG_PLATEFORME, round2};

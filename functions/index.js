@@ -7549,28 +7549,42 @@ exports.paymentReconciliation = onSchedule({schedule: '0 9 * * *', secrets: [SMT
     if (items.length) sections.push('<h3>⚠️ Prestations non validées au-delà du délai automatique (' + items.length + ')</h3><ul>' + items.join('') + '</ul><p>Elles auraient dû être validées et réglées automatiquement au bout de ' + AUTO_VALID_H + '&nbsp;h. Ni capture ni versement tant qu\'elles restent ici, consulter les journaux de <code>autoValidate</code>.</p>');
   }
   // 4. Versements artisan non routés, à régulariser.
+  /* LES MÊMES PORTES QUE LA CONSOLE (l'éditeur, 02/12/2026). Le rapport appelait
+     « supplément » une prestation entière portée par le second paiement, ne datait rien
+     (deux ménages d'une même cliente se lisaient comme un doublon), affichait tantôt ce
+     qu'a payé le client, tantôt ce qui est dû, et conseillait de re-router un paiement
+     que Mollie ne versera jamais. Chaque ligne dit désormais : la prestation
+     (libelleVersementComplement), sa date (MF.datePrestationISO), le NET dû, la cause et
+     le geste (IRR.gesteVersement). */
   {
     const items = [];
+    const ligneVersement = (id, r, libelle, net, issue, motif) => {
+      const quand = MF.datePrestationISO({doneProAtMs: msDeTs(r.doneProAt), dateISO: r.dateISO});
+      const G = IRR.gesteVersement({issue: issue, motif: motif});
+      return '<li><b>' + escHtmlS(libelle) + '</b>' + (quand ? ' du ' + escHtmlS(MF.dateFrLongue(quand)) : '') + ', '
+        + escHtmlS(r.clientName || '?') + ' / ' + escHtmlS(r.providerName || 'aucun pro')
+        + ', <b>' + eurTxt(net) + ' dû au prestataire</b>, <code>' + escHtmlS(id) + '</code><br>'
+        + escHtmlS(G.raison) + ' → <b>' + (G.geste === 'main' ? 'à virer à la main' : 'à réessayer depuis la console') + '</b></li>';
+    };
     try {
       for (const d of (await db.collection('requests').where('molliePayout', '==', 'unrouted').get()).docs) {
         const r = d.data() || {};
-        const pourquoi = r.molliePayoutIssue === 'no_org' ? 'aucun compte Mollie connecté'
-          : ('routage refusé par Mollie' + (r.molliePayoutMotif ? (', ' + escHtmlS(String(r.molliePayoutMotif))) : ''));
-        items.push(row(d.id, r, pourquoi));
+        let net = round2(Number(r.molliePayoutNet) || 0);
+        if (!(net > 0)) { try { const lg = await db.collection('ledger').doc(d.id).get(); if (lg.exists) net = round2(Number((lg.data() || {}).netAmount) || 0); } catch (_) {} }
+        items.push(ligneVersement(d.id, r, String(r.serviceName || r.service || 'Prestation'), net, r.molliePayoutIssue, r.molliePayoutMotif));
       }
     } catch (e) { console.warn('reco unrouted', e); }
-    // Les SUPPLÉMENTS encaissés mais non reversés (pourboire, heures en plus, coup de
-    // pouce) : même situation, autre état (complementPayout) — ils n'apparaissaient
-    // nulle part dans ce rapport.
+    // Le SECOND paiement (supplément, ou toute la prestation quand l'empreinte a expiré).
     try {
       for (const d of (await db.collection('requests').where('complementPayout', '==', 'unrouted').get()).docs) {
         const r = d.data() || {};
-        items.push(row(d.id, r, 'supplément encaissé non reversé ('
-          + eurTxt(Number(r.complementNet != null ? r.complementNet : r.complementAmount) || 0) + ')'
-          + (r.complementPayoutMotif ? (', ' + escHtmlS(String(r.complementPayoutMotif))) : '')));
+        const montant = round2(Number(r.complementAmount) || 0);
+        const net = (r.complementNet != null) ? round2(Number(r.complementNet) || 0)
+          : round2(Math.max(0, montant - commissionDuComplement(r, montant)));
+        items.push(ligneVersement(d.id, r, libelleVersementComplement(r), net, r.complementPayoutIssue, r.complementPayoutMotif));
       }
     } catch (e) { console.warn('reco unrouted complements', e); }
-    if (items.length) sections.push('<h3>💸 Versements artisan à régulariser (' + items.length + ')</h3><ul>' + items.join('') + '</ul><p>Le client a payé, l\'artisan n\'a pas reçu son net (fonds en sécurité sur le solde plateforme). Vérifier son onboarding Mollie puis re-router (ou virement manuel), Console → Factures → «&nbsp;Versements prestataires bloqués&nbsp;».</p>');
+    if (items.length) sections.push('<h3>💸 Versements prestataires à régulariser (' + items.length + ')</h3><ul>' + items.join('') + '</ul><p>Le client a payé, le prestataire n\'a pas reçu son net&nbsp;: la somme est sur le solde Ti-Services. Une fois le virement fait, Console → Factures → «&nbsp;Versements prestataires bloqués&nbsp;» → «&nbsp;Je l\'ai versé à la main&nbsp;».</p>');
   }
   // 5. Suppléments facturés mais non encaissés — pourboire, heures en plus, coup de pouce.
   //    Une somme qui figure sur une facture sans avoir été prélevée ne doit jamais
