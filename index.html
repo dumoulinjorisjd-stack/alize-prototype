@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='955';
+  const VERSION_APP='956';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -6492,6 +6492,10 @@
       total:Number(r0.total)||0,unit:txt(r0.unit,10),duration:Number(r0.duration)||0,
       client:txt(r0.clientName,60),provider:txt(r0.providerName,60),
       providerUid:txt(r0.providerUid,60),directed:!!r0.directed,
+      /* À QUI LA CLIENTE L'A ADRESSÉE (l'éditeur, 15/12/2026 : « on voit mal que c'est que
+         pour elle »). Sans ces deux champs, la console ne savait pas nommer la prestataire
+         choisie, et « Voir les non prévenus » annonçait « tous prévenus » à tort. */
+      prefere:txt(r0.preferredProviderName,60),prefereUid:txt(r0.preferredProviderUid,60),
       /* LA NOTE DU CLIENT, ET LE JOUR OÙ IL L'A DONNÉE. `submit-rating` l'écrit sur la
          demande depuis toujours — cette liste fermée ne la portait pas, donc elle
          était jetée à l'entrée de la console et personne ne la voyait nulle part. */
@@ -13271,8 +13275,11 @@
     /* ON N'INSISTE PAS AUPRÈS DE QUI A DÉJÀ DIT NON (l'éditeur, 20/11/2026) : pas de bouton. */
     const NP_SANS_BOUTON={'bloque':1,'a-passe':1,'a-refuse':1};
     const cmdNonPrevenus=function(r){
-      if(!r||r.status!=='pending'||(r.directed&&r.preferredProviderUid))return '';
+      if(!r||r.status!=='pending'||dirigeeVers(r))return '';
       const E=(S._nonPrev||{})[r.id];
+      /* Le serveur dit « dirigée » quand la fiche d'ici ne le savait pas : on le dit, au lieu
+         de lire une liste vide comme « tous prévenus ». */
+      if(E&&E.dirigee)return `<p class="mini" style="margin-top:6px;color:var(--muted)">Adressée à une prestataire précise : personne d’autre à prévenir.</p>`;
       if(!E)return `<button class="btn ghost sm" data-adm="np-voir:${esc(r.id)}" style="width:auto;padding:5px 10px;margin-top:6px;font-size:12px">${I.users} Voir les non prévenus</button>`;
       if(E.charge)return `<p class="mini" style="margin-top:6px;color:var(--muted)">Recherche des non prévenus…</p>`;
       if(!E.liste.length)return `<p class="mini" style="margin-top:6px;color:var(--muted)">${I.check} Tous les prestataires de ce métier ont été prévenus.</p>`;
@@ -13298,6 +13305,12 @@
        nommée : `liste.map(cmdLigne)` aurait passé l'INDICE en second argument, donc une
        première ligne avec son métier et toutes les suivantes sans — le piège classique,
        et il est silencieux. */
+    /* UNE COMMANDE DIRIGÉE ET QUI CHERCHE ENCORE : la cliente a choisi sa prestataire, elle
+       seule la reçoit. Même règle que le serveur (`r.directed && r.preferredProviderUid`).
+       Rend le nom à afficher, ou '' quand la commande n'est pas dans ce cas. */
+    const dirigeeVers=function(r){
+      if(!r||r.status!=='pending'||!r.directed||!r.prefereUid)return '';
+      return r.prefere||'la prestataire choisie';};
     const cmdLigne=function(r,sansMetier){
       const L=(BK_CONNUS.indexOf(r.status)>=0)?bkStatus(r.status)
         :(FIN_LIB[r.status]||REQ_LIB[r.status]||['grey',r.status,'']);
@@ -13307,7 +13320,8 @@
       const longue=(r.status==='pending'&&(Date.now()-(Number(r.at)||Date.now()))>3*3600000);
       /* La flèche promet un destinataire : sans prestataire, il n'y en a pas. On n'écrit
          pas un tiret à sa place, on ne met pas la flèche. */
-      const qui=r.provider?(' → '+esc(r.provider)):(r.status==='pending'?' → <i>personne n’a encore accepté</i>':'');
+      const dvers=dirigeeVers(r);
+      const qui=r.provider?(' → '+esc(r.provider)):(dvers?' → <b>'+esc(dvers)+'</b> <i>pas encore acceptée</i>':(r.status==='pending'?' → <i>personne n’a encore accepté</i>':''));
       /* UNE LIGNE NE FAIT PAS TOMBER LA CONSOLE. Les champs viennent d'un document écrit
          par quelqu'un d'autre : une demande d'avant cette liste, ou abîmée, n'en porte
          aucun. On affiche ce qu'on a, on ne suppose rien. */
@@ -13334,12 +13348,13 @@
           <b style="font-size:14px;flex:1;min-width:0">${sansMetier?(r.client?esc(r.client):'<i>client sans nom</i>'):esc(r.svcName||svcNm(r.svc)||r.svc||'Prestation')}</b>
           <span class="chip ${L[0]}${vif?' live':''}" style="flex:none">${esc(L[1])}</span>
           <span class="fold-chev" style="align-self:center;transform:rotate(${pliee?0:90}deg)">${I.chevron}</span></div>
-        <div class="mini" style="margin-top:3px">${sansMetier?(r.provider?esc(r.provider):(r.status==='pending'?'<i>personne n’a encore accepté</i>':'')):((r.client?esc(r.client):'<i>client sans nom</i>')+qui)}</div>
+        <div class="mini" style="margin-top:3px">${sansMetier?(r.provider?esc(r.provider):(dvers?'<b>'+esc(dvers)+'</b> <i>pas encore acceptée</i>':(r.status==='pending'?'<i>personne n’a encore accepté</i>':''))):((r.client?esc(r.client):'<i>client sans nom</i>')+qui)}</div>
+        ${dvers?`<div class="mini" data-dirigee="${esc(r.id||'')}" style="margin-top:4px;color:var(--teal-deep);font-weight:700">${I.user||I.users} Choisie par la cliente : les autres prestataires ne la voient pas.</div>`:''}
         <div class="mini" style="margin-top:2px;color:var(--muted)">${esc([quandTxt(r),r.zone].filter(Boolean).join(' · '))}</div>
         <div class="row between" style="align-items:center;margin-top:4px;gap:8px">
           <span class="mini money">${eur(montant)}${coup?' <span style="color:var(--coral-deep)">· dont '+eur(coup)+' de coup de pouce</span>':''}</span>
           ${nonEnc?`<span class="chip warn" style="flex:none">${esc(mollieEtatTxt(r.led||{}))}</span>`:''}
-          <span class="mini" style="color:${longue?'var(--coral-deep);font-weight:700':'var(--muted)'}">${esc(age)}${r.directed?' · dirigée':''}</span></div>
+          <span class="mini" style="color:${longue?'var(--coral-deep);font-weight:700':'var(--muted)'}">${esc(age)}</span></div>
         </button>
         ${av?cmdAvancement(av,pliee):''}
         ${pliee?((r.status==='expired'&&r.aTort?cmdFin(r):'')+(av?'':`${(r.diff&&r.diff.motif!=='envoyee'&&r.diff.motif!=='relancee')?cmdDiffusion(r):''}${cmdReponses(r,true)}`)):`${av?`<button class="linklike mini" data-fold="${esc(diffCle)}" style="margin-top:8px;color:var(--muted)">Diffusion ${diffOuverte?'▾':'›'}</button>`:''}${(!av||diffOuverte)?`${cmdDiffusion(r)}${cmdReponses(r)}${cmdNonPrevenus(r)}${cmdRelance(r)}`:''}${cmdEssai(r)}
@@ -21655,7 +21670,7 @@
         S._nonPrev=Object.assign({},S._nonPrev);S._nonPrev[id]={charge:true,liste:[]};render();
         FB.fn.httpsCallable(FB.functions,'diffusionDiagnostic')({reqId:id}).then(function(r){
           const d=(r&&r.data)||{};S._nonPrev=Object.assign({},S._nonPrev);
-          S._nonPrev[id]={charge:false,liste:Array.isArray(d.liste)?d.liste:[]};render();
+          S._nonPrev[id]={charge:false,liste:Array.isArray(d.liste)?d.liste:[],dirigee:!!d.dirigee};render();
         }).catch(function(e){S._nonPrev=Object.assign({},S._nonPrev);delete S._nonPrev[id];render();toast('⚠︎ '+fbErrAdmin(e));});
         return;}
       else if(act==='np-prev'){
