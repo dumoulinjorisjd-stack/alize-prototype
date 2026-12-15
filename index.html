@@ -6475,6 +6475,12 @@
   const CANAUX_PREV={mail:['e-mail seulement',true,0],plafond:['e-mail non parti (plafond du jour)',true,1],
     aucun:['injoignable',true,2],push:['notifié',false,3]};
   function canalPrevenu(r,uid){const c=r&&r.canaux&&r.canaux[uid];return CANAUX_PREV[c]?c:'';}
+  /* UNE COMMANDE DIRIGÉE ET QUI CHERCHE ENCORE (fiche de console) : la cliente a choisi sa
+     prestataire, elle seule la reçoit — et la relance ne prévient qu'elle. Même règle que
+     le serveur (`r.directed && r.preferredProviderUid`). Rend le nom à afficher, ou ''. */
+  function dirigeeVers(r){
+    if(!r||r.status!=='pending'||!r.directed||!r.prefereUid)return '';
+    return r.prefere||'la prestataire choisie';}
   function reqPourConsole(id,r0){
     r0=r0||{};
     const txt=function(v,n){return String(v==null?'':v).slice(0,n||60);};
@@ -13294,7 +13300,9 @@
     const cmdRelance=function(r){
       if(!r||r.status!=='pending')return '';
       const arme=(S._cmdRelance===r.id);
-      return `<button class="btn ghost sm" data-adm="cmd-relance:${esc(r.id)}" style="width:auto;padding:5px 10px;margin-top:6px;font-size:12px">${arme?I.warn+' Confirmer\u00a0: renvoyer l\u2019alerte':I.bolt+' Relancer les prestataires'}</button>`;
+      /* Dirigée : la diffusion ne relance QUE la prestataire choisie (diffuserAuPool). */
+      const dv=dirigeeVers(r);
+      return `<button class="btn ghost sm" data-adm="cmd-relance:${esc(r.id)}" style="width:auto;padding:5px 10px;margin-top:6px;font-size:12px">${arme?I.warn+' Confirmer\u00a0: renvoyer l\u2019alerte':I.bolt+' '+(dv?'Relancer '+esc(dv):'Relancer les prestataires')}</button>`;
     };
     /* LE TITRE D'UNE LIGNE DÉPEND DE CE QUI EST ÉCRIT AU-DESSUS D'ELLE. Dans la carte
        des réservations, le métier est l'information qui distingue deux lignes. Sous une
@@ -13305,12 +13313,6 @@
        nommée : `liste.map(cmdLigne)` aurait passé l'INDICE en second argument, donc une
        première ligne avec son métier et toutes les suivantes sans — le piège classique,
        et il est silencieux. */
-    /* UNE COMMANDE DIRIGÉE ET QUI CHERCHE ENCORE : la cliente a choisi sa prestataire, elle
-       seule la reçoit. Même règle que le serveur (`r.directed && r.preferredProviderUid`).
-       Rend le nom à afficher, ou '' quand la commande n'est pas dans ce cas. */
-    const dirigeeVers=function(r){
-      if(!r||r.status!=='pending'||!r.directed||!r.prefereUid)return '';
-      return r.prefere||'la prestataire choisie';};
     const cmdLigne=function(r,sansMetier){
       const L=(BK_CONNUS.indexOf(r.status)>=0)?bkStatus(r.status)
         :(FIN_LIB[r.status]||REQ_LIB[r.status]||['grey',r.status,'']);
@@ -21688,7 +21690,8 @@
         return;}
       else if(act==='cmd-relance'){
         if(S._cmdRelance!==id){S._cmdRelance=id;render();
-          toast('Un second appui renverra l’alerte aux prestataires');return;}
+          const dv=dirigeeVers((S.adminReqs||[]).find(function(x){return x.id===id;}));
+          toast(dv?('Un second appui renverra l’alerte à '+dv):'Un second appui renverra l’alerte aux prestataires');return;}
         S._cmdRelance=null;render();
         FB.fn.httpsCallable(FB.functions,'adminRelancerDemande')({reqId:id}).then(function(r){
           const d=(r&&r.data)||{};

@@ -40,7 +40,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     const carte = (id) => { const h = document.querySelector('[data-fold="cmd-ouvre-' + id + '"]'); return h ? h.closest('.cmd-carte') : null; };
     const lire = (id) => { const c = carte(id); if (!c) return null; const d = c.querySelector('[data-dirigee]');
       return { txt: c.textContent.replace(/\s+/g, ' '), dirigee: d ? d.textContent.trim() : '', h: d ? d.getBoundingClientRect().height : 0,
-        voir: !!c.querySelector('[data-adm^="np-voir:"]') }; };
+        voir: !!c.querySelector('[data-adm^="np-voir:"]'), relance: ((c.querySelector('[data-adm^="cmd-relance:"]') || {}).textContent || '').trim() }; };
     const avant = {}; reqs.forEach((r) => { avant[r.id] = lire(r.id); });
     const v = document.querySelector('[data-adm^="np-voir:"]'); let apres = null;
     if (v && diag) { const id = v.dataset.adm.split(':')[1]; v.click(); await new Promise((r) => setTimeout(r, 80)); apres = lire(id); }
@@ -57,12 +57,17 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(/Cécile → Karla Barbosa pas encore acceptée/.test(b1.txt || ''), 'l’en-tête nomme Karla (« ' + (b1.txt || '').slice(0, 80) + ' »)');
   ok(/Choisie par la cliente : les autres prestataires ne la voient pas/.test(b1.dirigee || '') && b1.h > 0, 'le bandeau le dit, et il est affiché (' + Math.round(b1.h || 0) + ' px)');
   ok(!/· dirigée/.test(b1.txt || '') && !b1.voir && !/Tous les prestataires de ce métier ont été prévenus/.test(b1.txt || ''), 'ni « · dirigée » en petit, ni « non prévenus », ni « tous prévenus »');
+  const T = await p.evaluate(async () => { const bt = document.querySelector('[data-adm="cmd-relance:r1"]'); if (!bt) return '';
+    bt.click(); await new Promise((r) => setTimeout(r, 40)); return document.getElementById('toast').textContent; });
+  ok(/renverra l’alerte à Karla Barbosa/.test(T), 'premier appui : « … renverra l’alerte à Karla Barbosa » (« ' + T + ' »)');
+  ok(b1.relance === 'Relancer Karla Barbosa', 'la relance nomme celle qu’elle prévient (« ' + b1.relance + ' »)');
   const Bp = await ecran([dir], [], null);
   ok(/Choisie par la cliente/.test((Bp.avant.r1 || {}).dirigee || '') && (Bp.avant.r1 || {}).h > 0, 'repliée, la carte le dit encore');
 
   console.log('C — contrôle : ouverte à tous');
   const c2 = B.avant.r2 || {};
   ok(/Marc → personne n’a encore accepté/.test(c2.txt || '') && !c2.dirigee && c2.voir, '« personne n’a encore accepté », pas de bandeau, « Voir les non prévenus » présent');
+  ok(c2.relance === 'Relancer les prestataires', 'et « Relancer les prestataires » (« ' + c2.relance + ' »)');
 
   console.log('D — une fiche d’avant, sans le nom');
   const vieille = Object.assign({}, base, { id: 'r3', status: 'pending', directed: true });
