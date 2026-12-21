@@ -21,6 +21,7 @@ sed 's/function render(){/function render(){window.__S=S;window.__render=render;
      s/^  function nomAVerifier(nom,email){/  window.__nomAVerifier=function(n,e){return nomAVerifier(n,e);};\n  function nomAVerifier(nom,email){/
      s/^  function ficheReecrite(c){/  window.__ficheReecrite=function(c){return ficheReecrite(c);};\n  function ficheReecrite(c){/
      s/^  async function ficheSiAbsente(ref,fiche){/  window.__ficheSiAbsente=function(r,f){return ficheSiAbsente(r,f);};\n  async function ficheSiAbsente(ref,fiche){/
+     s/^  function placeMission(){const d=S.draft;if(!d)return;/  window.__placer=function(){return placeMission();};window.__identite={champ:function(v,e){return champIdentite(v,e);},compte:function(a){return identiteDuCompte(a);},manque:function(a){return identiteManque(a);},pseudo:function(a,e,d){return pseudoAGarder(a,e,d);}};\n  function placeMission(){const d=S.draft;if(!d)return;/
      s/^  function parcoursPro(drafts){/  window.__pro={parcours:function(d){return parcoursPro(d);},jalons:function(f){return jalonsProDe(f);},etapes:function(){return PRO_ETAPES;}};\n  function parcoursPro(drafts){/
      s/^  async function fbProSignup(f){/  window.__envoyer=function(f){return fbProSignup(f);};\n  async function fbProSignup(f){/
      s/^  async function persistRequest(m){/  window.__demande=function(m){return persistRequest(m);};\n  async function persistRequest(m){/

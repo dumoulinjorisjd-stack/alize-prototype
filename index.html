@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='958';
+  const VERSION_APP='959';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -4459,6 +4459,7 @@
       case 'pro': S.proForm=S.proForm||{}; S.proForm.phone=val; break;
       case 'conc': S.concSignup=S.concSignup||{}; S.concSignup.phone=val; break;
       case 'prof': S.profileForm=S.profileForm||{}; S.profileForm.phone=val; break;
+      case 'idf': if(S.identSheet) S.identSheet.phone=val; break;
       case 'concclient': if(S.concForm) S.concForm.phone=val; break;
       case 'wa': S.proPhone=val; break;
       case 'proedit': S.proContactForm=S.proContactForm||{}; S.proContactForm.phone=val; break;
@@ -7975,6 +7976,18 @@
     }catch(e){console.warn('i18n',e);}
   }
   var EN_DICT={
+    // Identité du client (prénom, nom, téléphone), 22/12/2026
+    "Prénom":"First name",
+    "Nom":"Last name",
+    "Indiquez votre vrai prénom : il figure sur vos factures.":"Enter your real first name: it appears on your invoices.",
+    "Indiquez votre vrai nom : il figure sur vos factures.":"Enter your real last name: it appears on your invoices.",
+    "Vos coordonnées":"Your contact details",
+    "Vos prénom et nom figurent sur vos factures. Le prestataire ne voit que votre prénom.":"Your first and last name appear on your invoices. The provider only sees your first name.",
+    "Pour que le prestataire puisse vous joindre le jour du rendez-vous.":"So the provider can reach you on the day of the appointment.",
+    "Enregistrer et confirmer":"Save and confirm",
+    "Indiquez un numéro de téléphone complet, avec son indicatif.":"Enter a full phone number, with its country code.",
+    "Vos prénom et nom figurent sur vos factures. L’e-mail sert d’identifiant de connexion.":"Your first and last name appear on your invoices. Your email is your login.",
+    "Prénom, nom, e-mail et mots de passe identiques (6 car.) requis":"First name, last name, email and matching passwords (6 characters) required",
     // --- Passage d'un compte client à un compte prestataire ---
     "Vous gardez vos identifiants":"You keep your login",
     "Même adresse e-mail, même mot de passe. Rien à recréer.":"Same email, same password. Nothing to set up again.",
@@ -9544,6 +9557,18 @@
   var TIER_PT={'bronze':'Bronze','argent':'Prata','or':'Ouro','platine':'Platina','diamant':'Diamante'};
   var DOW_PT={'lun':'Seg','mar':'Ter','mer':'Qua','jeu':'Qui','ven':'Sex','sam':'Sáb','dim':'Dom'};
   var PT_DICT={
+    // Identité du client (prénom, nom, téléphone), 22/12/2026
+    "Prénom":"Nome próprio",
+    "Nom":"Apelido",
+    "Indiquez votre vrai prénom : il figure sur vos factures.":"Indique o seu nome próprio verdadeiro: consta das suas faturas.",
+    "Indiquez votre vrai nom : il figure sur vos factures.":"Indique o seu apelido verdadeiro: consta das suas faturas.",
+    "Vos coordonnées":"Os seus dados de contacto",
+    "Vos prénom et nom figurent sur vos factures. Le prestataire ne voit que votre prénom.":"O seu nome próprio e apelido constam das suas faturas. O prestador só vê o seu nome próprio.",
+    "Pour que le prestataire puisse vous joindre le jour du rendez-vous.":"Para que o prestador o possa contactar no dia da marcação.",
+    "Enregistrer et confirmer":"Guardar e confirmar",
+    "Indiquez un numéro de téléphone complet, avec son indicatif.":"Indique um número de telefone completo, com o indicativo.",
+    "Vos prénom et nom figurent sur vos factures. L’e-mail sert d’identifiant de connexion.":"O seu nome próprio e apelido constam das suas faturas. O e-mail serve de identificador de acesso.",
+    "Prénom, nom, e-mail et mots de passe identiques (6 car.) requis":"Nome próprio, apelido, e-mail e palavras-passe idênticas (6 caracteres) obrigatórios",
     // --- Passage d'un compte client à un compte prestataire ---
     "Vous gardez vos identifiants":"Mantém os seus dados de acesso",
     "Même adresse e-mail, même mot de passe. Rien à recréer.":"O mesmo e-mail, a mesma palavra-passe. Não há nada a recriar.",
@@ -14762,6 +14787,10 @@
         const a=(S.adminArtisans||[]).find(function(x){return x.uid===cc.uid||x.id===cc.uid;});
         return `<div class="banner teal" style="margin-top:14px">${I.info||I.shield}<span>Ce compte est <b>devenu prestataire</b>, c'est la même personne, le même identifiant. Son historique de client est conservé ci-dessous.${a?` <button class="linklike" data-adm="art:${esc(a.id)}" style="font-weight:800">Ouvrir sa fiche prestataire</button>`:` Sa candidature prestataire n'est pas encore envoyée.`}</span></div>`;})():''}
       <div class="card fiche" style="padding:16px;margin-top:16px">
+        ${row('Prénom',cc.prenom?esc(cc.prenom):'<span class="mini" style="color:var(--muted)">non renseigné</span>')}
+        ${row('Nom',cc.nom?esc(cc.nom):'<span class="mini" style="color:var(--muted)">non renseigné</span>')}
+        ${cc.pseudo?row('Ancien pseudo',esc(cc.pseudo)):''}
+        ${row('Inscription',cc.via?('par '+esc(cc.via)):'<span class="mini" style="color:var(--muted)">inconnue</span>')}
         ${row('Statut',`<span class="chip ${acctChip(cc.status)[0]}">${acctChip(cc.status)[1]}</span>`)}
         ${row('Compte de test',`<div class="row between" style="align-items:center;gap:10px"><span class="mini" style="color:var(--muted);line-height:1.45;flex:1;min-width:0">${compteDeTest(cc)&&cc.test!==true?'Reconnu automatiquement (adresse d’administration ou compte de démonstration des magasins).':'Écarte ce compte des mesures « Où s’arrêtent les clients » et « Demandes, par statut ».'}</span><button class="switch" data-adm="clitest:${cc.id}" ${(compteDeTest(cc)&&cc.test!==true)?'disabled style="opacity:.5;flex:none;background:var(--good)"':`style="flex:none;background:${cc.test?'var(--good)':'var(--hair)'}"`}><span class="knob" style="left:${compteDeTest(cc)?'25px':'3px'}"></span></button></div>`)}
         ${row('Moyen de paiement',(()=>{
@@ -15620,6 +15649,50 @@
      On garde donc ces comptes de côté (`autres`) et l'on ajoute ceux qui ont une commande,
      quelle qu'elle soit. Pure : la liste se refait quand les comptes OU les commandes
      changent (`majClientsConsole`). */
+  /* L'IDENTITÉ DU CLIENT, UNE SEULE PORTE (l'éditeur, 21-22/12/2026 : prénom et nom
+     obligatoires, le téléphone aussi, demandés à la première commande quand ils
+     manquent ; modifiables dans le profil). L'inscription, la feuille de la commande, le
+     profil et la console lisent les mêmes règles.
+     champIdentite : '' si la valeur est un prénom ou un nom plausible, 'vide' sinon
+     rien, 'pseudo' pour un identifiant (chiffres, adresse, début de l'e-mail, « Client »,
+     moins de deux lettres). On ne juge pas l'orthographe d'un nom, seulement ce qui
+     n'en est manifestement pas un. */
+  function champIdentite(v,email){
+    const n=String(v==null?'':v).trim();
+    if(!n)return 'vide';
+    const local=String(email==null?'':email).trim().toLowerCase().split('@')[0];
+    if(/^client$/i.test(n)||/@/.test(n)||/\d/.test(n)||(local&&n.toLowerCase()===local))return 'pseudo';
+    if(n.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'').length<2)return 'pseudo';
+    return '';
+  }
+  /* CE QU'ON CONNAÎT DÉJÀ : prénom et nom enregistrés, sinon une SUGGESTION tirée du nom
+     complet (premier mot / le reste), montrée dans un champ que la personne corrige avant
+     d'enregistrer — jamais écrite en silence. Un pseudo ne se découpe pas. */
+  function identiteDuCompte(a){
+    a=a||{};
+    let p=String(a.prenom||'').trim(),n=String(a.nom||'').trim();
+    if(!p&&!n){const full=String(a.name||'').trim();
+      if(full&&!champIdentite(full,a.email)){const parts=full.split(/\s+/);p=parts[0];n=parts.slice(1).join(' ');}}
+    return {prenom:p,nom:n,phone:String(a.phone||'').trim()};
+  }
+  /* MANQUE-T-IL QUELQUE CHOSE POUR COMMANDER ? Prénom, nom et téléphone composable. */
+  function identiteManque(a){
+    const i=identiteDuCompte(a),e=a&&a.email;
+    return !!(champIdentite(i.prenom,e)||champIdentite(i.nom,e)||!telStockeLu(i.phone).ok);
+  }
+  /* LE FORMULAIRE D'INSCRIPTION PAR E-MAIL EST-IL COMPLET ? (bouton et envoi, une porte) */
+  function inscriptionOk(c){
+    c=c||{};
+    return !champIdentite(c.prenom,c.email)&&!champIdentite(c.nom,c.email)&&/.+@.+\..+/.test(c.email||'')
+      &&(c.password||'').length>=6&&c.password===c.password2;
+  }
+  /* L'ANCIEN PSEUDO EST GARDÉ (l'éditeur : « on garde son pseudo, son nom et prénom »),
+     seulement si l'ancien nom en était un et qu'il n'était pas déjà noté. */
+  function pseudoAGarder(ancien,email,dejaNote){
+    const a=String(ancien||'').trim();
+    if(dejaNote||!a||champIdentite(a,email)!=='pseudo')return '';
+    return a;
+  }
   /* CE NOM EST-IL UN NOM ? (l'éditeur, 21/12/2026 : « c'est quand même problématique de ne
      pas avoir les identités des clients », devant une fiche « sugillan0806 »). L'app accepte
      tout nom de plus d'une lettre, et la facture du client porte ce nom. La console le
@@ -15628,9 +15701,7 @@
      'incomplet' (un seul mot : prénom sans nom de famille). */
   function nomAVerifier(nom,email){
     const n=String(nom==null?'':nom).trim();
-    const local=String(email==null?'':email).trim().toLowerCase().split('@')[0];
-    if(!n||/^client$/i.test(n)||/@/.test(n)||/\d/.test(n)||(local&&n.toLowerCase()===local))return 'pseudo';
-    if(n.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g,'').length<2)return 'pseudo';
+    if(champIdentite(n,email))return 'pseudo';
     if(!/\s/.test(n))return 'incomplet';
     return '';
   }
@@ -15683,6 +15754,10 @@
       const viaCommande=(role!=='client'&&!traceClient);
       (viaCommande?autres:out).push({id:docu.id,viaCommande:viaCommande,uid:docu.id,real:true,role:role,alsoPro:role!=='client',
         name:d.name||'Client',email:d.email||'',phone:d.phone||'',zone:d.zone||'—',photo:d.photo||'',
+        prenom:d.prenom||'',nom:d.nom||'',pseudo:d.pseudo||'',
+        /* PAR OÙ IL EST ENTRÉ : Google se lit à ses marques ; l'inscription par e-mail, à
+           l'acceptation des conditions sans marque Google ; sinon on ne sait pas. */
+        via:(d.termsVia==='google'||d.profilRepareVia==='google')?'Google':((d.acceptedTerms&&!d.termsVia)?'e-mail':''),
         status:d.status||'valide',
         card:carte.texte, carteEtat:carte.etat,
         mollieCustomerId:d.mollieCustomerId||'', mollieMandateId:d.mollieMandateId||'',
@@ -16390,7 +16465,9 @@
   function onbInfos(){
     const f=S.clientForm;
     const zoneOpts=ZONES.map(z=>`<option value="${esc(z)}"${migZone(f.zone)===z?' selected':''}>${esc(z)}</option>`).join('');
-    const ok=(f.name||'').trim().length>1&&/.+@.+\..+/.test(f.email||'')&&(f.password||'').length>=6&&f.password===f.password2&&!!f.terms;
+    const ok=inscriptionOk(f)&&!!f.terms;
+    const errNom=(f.prenom&&champIdentite(f.prenom,f.email))?'Indiquez votre vrai prénom : il figure sur vos factures.'
+      :((f.nom&&champIdentite(f.nom,f.email))?'Indiquez votre vrai nom : il figure sur vos factures.':'');
     return `<div class="pad"><div style="height:10px"></div>
       <button class="reset" data-act="onb-back0" style="margin:0 0 8px">← Retour</button>
       <span class="eyebrow">Créer mon compte client</span>
@@ -16403,7 +16480,10 @@
       <div class="or-sep"><span>ou renseignez vos informations</span></div>
       <div class="card" style="padding:16px;margin-top:6px">
         <div class="field">${photoPicker(f.photo,'client')}</div>
-        <div class="field"><label>Prénom &amp; nom</label><input class="txt" data-cf="name" data-v="name" value="${esc(f.name)}" autocomplete="name" autocapitalize="words" placeholder="Nom et prénom"></div>
+        <div class="row" style="gap:10px;align-items:flex-start">
+          <div class="field" style="flex:1;min-width:0"><label>Prénom</label><input class="txt" data-cf="prenom" value="${esc(f.prenom||'')}" autocomplete="given-name" autocapitalize="words" placeholder="Prénom"></div>
+          <div class="field" style="flex:1;min-width:0"><label>Nom</label><input class="txt" data-cf="nom" value="${esc(f.nom||'')}" autocomplete="family-name" autocapitalize="words" placeholder="Nom"></div></div>
+        <p class="mini" data-cf-err style="margin:-8px 0 14px;color:var(--coral-deep);font-weight:650;line-height:1.45;${errNom?'':'display:none'}">${esc(errNom)}</p>
         <div class="field"><label>E-mail</label><input class="txt" data-cf="email" data-v="email" value="${esc(f.email)}" inputmode="email" autocomplete="email" placeholder="vous@exemple.com"></div>
         <div class="field"><label>Mot de passe</label><div class="pw-wrap"><input class="txt" type="password" data-cf="password" value="${esc(f.password||'')}" autocomplete="new-password" placeholder="6 caractères minimum"><button type="button" class="pw-eye" data-act="pw-toggle" aria-label="Afficher le mot de passe">${I.eye}</button></div></div>
         <div class="field"><label>Confirmer le mot de passe</label><div class="pw-wrap"><input class="txt" type="password" data-cf="password2" value="${esc(f.password2||'')}" autocomplete="new-password" placeholder="Retapez votre mot de passe"><button type="button" class="pw-eye" data-act="pw-toggle" aria-label="Afficher le mot de passe">${I.eye}</button></div>${(f.password2&&f.password!==f.password2)?`<p class="mini" style="margin-top:5px;color:var(--coral-deep)">Les mots de passe ne correspondent pas.</p>`:((f.password2&&(f.password||'').length>=6)?`<p class="fv-ok">✓ Les mots de passe correspondent</p>`:'')}</div>
@@ -16815,13 +16895,15 @@
   }
   function clientEditProfile(){
     const f=S.profileForm;
-    const ok=(f.name||'').trim().length>1;
+    const ok=!champIdentite(f.prenom,f.email)&&!champIdentite(f.nom,f.email);
     return `<div class="pad"><button class="reset" data-act="profile-cancel" style="margin:8px 0 2px">← Retour</button>
       <span class="eyebrow">${I.user} Mon compte</span><div class="h-hello">Mes informations</div>
-      <p class="sub" style="margin-top:6px">Photo, nom, téléphone : mettez à jour vos coordonnées. L'e-mail sert d'identifiant de connexion.</p>
+      <p class="sub" style="margin-top:6px">Vos prénom et nom figurent sur vos factures. L’e-mail sert d’identifiant de connexion.</p>
       <div class="card" style="padding:16px;margin-top:14px">
         <div class="field">${photoPicker(f.photo,'profile')}</div>
-        <div class="field"><label>Prénom &amp; nom</label><input class="txt" data-pf2="name" value="${esc(f.name||'')}" placeholder="Nom et prénom"></div>
+        <div class="row" style="gap:10px;align-items:flex-start">
+          <div class="field" style="flex:1;min-width:0"><label>Prénom</label><input class="txt" data-pf2="prenom" value="${esc(f.prenom||'')}" autocomplete="given-name" autocapitalize="words" placeholder="Prénom"></div>
+          <div class="field" style="flex:1;min-width:0"><label>Nom</label><input class="txt" data-pf2="nom" value="${esc(f.nom||'')}" autocomplete="family-name" autocapitalize="words" placeholder="Nom"></div></div>
         <div class="field"><label>E-mail (identifiant)</label><input class="txt" value="${esc(f.email||'')}" disabled style="opacity:.6"><p class="mini" style="margin-top:5px">Pour changer d'e-mail, contactez ${esc(CONFIG.supportEmail)}.</p></div>
         <div class="field"><label>Téléphone</label>${phoneCombo('prof',f.phone)}<p class="mini" style="margin-top:5px">Avec l'indicatif (+590, +33…), pour être joignable par le prestataire et sur WhatsApp.</p></div>
         <div class="field" style="margin:0;padding-top:12px;border-top:1px solid var(--hair)"><div class="chkline"><button type="button" data-act="toggle-pro-buyer" style="background:none;border:none;padding:0">${chkbox(!!f.isPro)}</button><span class="mini" style="line-height:1.5">Je réserve <b>pour une entreprise</b>, facturation professionnelle (raison sociale et SIRET sur mes factures).</span></div>
@@ -17647,8 +17729,58 @@
       if(/resource-exhausted/.test(String(e&&e.code||''))){S._payPlafond=m.reqId;toast('Votre banque a refusé ce paiement 3 fois. Contactez-la, ou repassez la commande avec une autre carte.');return false;}
       toast('\u26a0\ufe0e Paiement indisponible, réessayez');return false;}
   }
+  /* LA FEUILLE « VOS COORDONNÉES ». Peinte hors de render() (au-dessus de la page) : un
+     instantané Firestore qui repeint l'écran ne doit pas effacer ce que la personne tape. */
+  function ouvrirFeuilleIdentite(){
+    const a=S.account||{};const i=identiteDuCompte(a);
+    S.identSheet={prenom:i.prenom,nom:i.nom,phone:i.phone,erreur:''};peindreFeuilleIdentite();
+  }
+  function fermerFeuilleIdentite(){S.identSheet=null;const w=document.getElementById('identsheet');if(w)w.remove();}
+  function peindreFeuilleIdentite(){
+    const f=S.identSheet;if(!f)return;
+    let w=document.getElementById('identsheet');
+    if(!w){w=document.createElement('div');w.id='identsheet';w.className='sheet-back';document.body.appendChild(w);
+      w.addEventListener('input',function(e){const t=e.target;if(!S.identSheet)return;
+        if(t.dataset.idf)S.identSheet[t.dataset.idf]=t.value;
+        if(t.dataset.phonenum==='idf'||t.dataset.phonepfx==='idf')readPhoneCombo('idf');});
+      w.addEventListener('change',function(e){if(e.target.dataset.phonepfx==='idf')readPhoneCombo('idf');});}
+    w.innerHTML=`<div class="sheet" style="padding:16px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto">
+      <div class="h-hello" style="font-size:20px;margin-top:4px">Vos coordonnées</div>
+      <p class="mini" style="margin-top:6px;line-height:1.5">Vos prénom et nom figurent sur vos factures. Le prestataire ne voit que votre prénom.</p>
+      <div class="row" style="gap:10px;margin-top:14px;align-items:flex-start">
+        <div class="field" style="flex:1;min-width:0"><label>Prénom</label><input class="txt" data-idf="prenom" value="${esc(f.prenom||'')}" autocomplete="given-name" autocapitalize="words" placeholder="Prénom"></div>
+        <div class="field" style="flex:1;min-width:0"><label>Nom</label><input class="txt" data-idf="nom" value="${esc(f.nom||'')}" autocomplete="family-name" autocapitalize="words" placeholder="Nom"></div></div>
+      <div class="field"><label>Téléphone</label>${phoneCombo('idf',f.phone||'')}<p class="mini" style="margin-top:5px">Pour que le prestataire puisse vous joindre le jour du rendez-vous.</p></div>
+      ${f.erreur?`<p class="mini" data-idf-err style="margin:0 0 10px;color:var(--coral-deep);font-weight:650">${esc(f.erreur)}</p>`:''}
+      <button class="btn primary" data-act="idf-save"${f.busy?' disabled':''} style="margin-top:4px">Enregistrer et confirmer</button>
+      <button class="linklike mini" data-act="idf-close" style="display:block;margin:12px auto 0">Annuler</button></div>`;
+    try{i18nApply(w);}catch(_){}
+  }
+  /* ENREGISTRÉ DANS LE PROFIL ET SUR LA FICHE, puis la commande repart. L'ancien nom,
+     s'il était un pseudo, est gardé (`pseudo`). */
+  async function sauverIdentite(){
+    const f=S.identSheet;if(!f||f.busy)return;
+    const a=S.account||{},e=a.email||'';
+    const err=champIdentite(f.prenom,e)?'Indiquez votre vrai prénom : il figure sur vos factures.'
+      :champIdentite(f.nom,e)?'Indiquez votre vrai nom : il figure sur vos factures.'
+      :(!telStockeLu(f.phone).ok?'Indiquez un numéro de téléphone complet, avec son indicatif.':'');
+    if(err){f.erreur=err;peindreFeuilleIdentite();return;}
+    const prenom=f.prenom.trim(),nom=f.nom.trim(),nm=(prenom+' '+nom).trim(),ph=String(f.phone||'').trim();
+    const psd=pseudoAGarder(a.name,e,a.pseudo);
+    const upd={prenom:prenom,nom:nom,name:nm,phone:ph};if(psd)upd.pseudo=psd;
+    f.busy=true;f.erreur='';peindreFeuilleIdentite();
+    try{ if(FB&&FB.auth&&FB.auth.currentUser)await FB.f.setDoc(FB.f.doc(FB.db,'users',FB.auth.currentUser.uid),upd,{merge:true}); }
+    catch(x){f.busy=false;f.erreur='⚠︎ Non enregistré : '+fbErrTxt(x);peindreFeuilleIdentite();return;}
+    S.account=Object.assign({},a,upd);try{saveAccount(S.account);}catch(_){}
+    fermerFeuilleIdentite();placeMission();
+  }
   function placeMission(){const d=S.draft;if(!d)return;
     if(proposInjurieux(d.notes||'')){toast(PROPOS_REFUS);return;}
+    /* PRÉNOM, NOM ET TÉLÉPHONE AVANT LA PREMIÈRE COMMANDE (l'éditeur, 22/12/2026). Un compte
+       Google, un ancien inscrit ou un nom qui n'en est pas un : la feuille les demande une
+       fois, puis la commande repart d'elle-même. Jamais pour le compte d'examen, ni en démo. */
+    if(!isReviewDemo()&&!isDemo()&&FB&&FB.auth&&FB.auth.currentUser&&S.persona==='client'&&identiteManque(S.account)){
+      ouvrirFeuilleIdentite();return;}
     // Anti-rebond : deux appuis trop rapprochés ne créent qu'une seule demande.
     if(S._placing&&(Date.now()-S._placing)<1800){return;}
     // Compte d'examen : la commande aboutit sans toucher ni à Mollie ni à Firestore.
@@ -17725,7 +17857,7 @@
          soit celle que le serveur calcule. */
       if(m.slotFlex==='day'||m.slotFlex==='week')m.slot='';
       const t=totals(m),u=FB.auth.currentUser;
-      const first=((S.account&&S.account.name)||'').trim().split(' ')[0]||'Client';
+      const first=identiteDuCompte(S.account).prenom||((S.account&&S.account.name)||'').trim().split(' ')[0]||'Client';
       // Id généré AVANT l'écriture, et reqId posé de façon SYNCHRONE : ainsi l'écoute
       // temps réel (loadActiveRequests) retrouve CETTE mission par son reqId au lieu
       // d'en créer une seconde — c'était la cause du doublon systématique.
@@ -23043,7 +23175,7 @@
       // était en cours). L'éventuelle commande en attente est relâchée.
       case 'onb-back0':S.authView=null;S.onbStep=0;S._resumeOrder=false;render();break;
       case 'onb-back1':S.onbStep=1;render();break;
-      case 'finish-onboard':{const c=S.clientForm;const ok=(c.name||'').trim().length>1&&/.+@.+\..+/.test(c.email||'')&&(c.password||'').length>=6&&c.password===c.password2;if(!ok){toast('Nom, e-mail et mots de passe identiques (6 car.) requis');break;}if(!c.terms){toast('Veuillez accepter les CGU et les CGV pour continuer');break;}
+      case 'finish-onboard':{const c=S.clientForm;c.name=((c.prenom||'').trim()+' '+(c.nom||'').trim()).trim();const ok=inscriptionOk(c);if(!ok){toast('Prénom, nom, e-mail et mots de passe identiques (6 car.) requis');break;}if(!c.terms){toast('Veuillez accepter les CGU et les CGV pour continuer');break;}
         /* Nouveau compte = part de zéro (aucune donnée de démo pré-remplie) — SAUF la
            commande qu'on est en train de passer. Un invité qui configure une prestation
            puis touche « Commander » est envoyé s'inscrire, commande CONSERVÉE
@@ -23589,13 +23721,15 @@
       case 'toggle-cterms':S.clientForm.terms=!S.clientForm.terms;render();break;
       case 'toggle-pcgu':S.proForm.cgu=!S.proForm.cgu;render();break;
       case 'toggle-pcharte':S.proForm.charte=!S.proForm.charte;render();break;
-      case 'edit-profile':{const zone=(S.account&&S.account.zone)||(S.clientForm&&S.clientForm.zone)||'Gustavia';S.profileForm={name:((S.account&&S.account.name)||(S.clientForm&&S.clientForm.name)||'').trim(),email:(S.account&&S.account.email)||(S.clientForm&&S.clientForm.email)||'',zone:zone,phone:(S.account&&S.account.phone)||'',photo:(S.account&&S.account.photo)||(S.clientForm&&S.clientForm.photo)||'',isPro:!!(S.account&&S.account.isPro),company:(S.account&&S.account.company)||'',siret:(S.account&&S.account.siret)||''};render();break;}
+      case 'edit-profile':{const zone=(S.account&&S.account.zone)||(S.clientForm&&S.clientForm.zone)||'Gustavia';const idc=identiteDuCompte(S.account||{name:(S.clientForm&&S.clientForm.name)||'',email:(S.clientForm&&S.clientForm.email)||''});S.profileForm={prenom:idc.prenom,nom:idc.nom,name:((S.account&&S.account.name)||(S.clientForm&&S.clientForm.name)||'').trim(),email:(S.account&&S.account.email)||(S.clientForm&&S.clientForm.email)||'',zone:zone,phone:(S.account&&S.account.phone)||'',photo:(S.account&&S.account.photo)||(S.clientForm&&S.clientForm.photo)||'',isPro:!!(S.account&&S.account.isPro),company:(S.account&&S.account.company)||'',siret:(S.account&&S.account.siret)||''};render();break;}
       case 'toggle-pro-buyer':if(S.profileForm){S.profileForm.isPro=!S.profileForm.isPro;render();}break;
       case 'profile-cancel':S.profileForm=null;render();break;
-      case 'save-profile':{const f=S.profileForm;if(!f||(f.name||'').trim().length<2){toast('Indiquez votre nom');break;}const isPro=!!f.isPro;const company=isPro?(f.company||'').trim():'';const siret=isPro?(f.siret||'').replace(/\s/g,''):'';if(isPro&&siret&&siret.length!==14){toast('SIRET invalide (14 chiffres)');break;}const nm=f.name.trim(),ph=(f.phone||'').trim();const pht=f.photo||(S.account&&S.account.photo)||'';S.account=Object.assign({},S.account,{name:nm,zone:f.zone,phone:ph,photo:pht,isPro:isPro,company:company,siret:siret});S.clientForm=Object.assign({},S.clientForm,{name:nm,zone:f.zone,photo:pht});saveAccount(S.account);if(FB&&FB.auth&&FB.auth.currentUser){const uid=FB.auth.currentUser.uid;if(pht)savePhotoLocal(uid,pht);
+      case 'idf-save':sauverIdentite();break;
+      case 'idf-close':fermerFeuilleIdentite();break;
+      case 'save-profile':{const f=S.profileForm;if(!f){break;}if(champIdentite(f.prenom,f.email)){toast('Indiquez votre vrai prénom : il figure sur vos factures.');break;}if(champIdentite(f.nom,f.email)){toast('Indiquez votre vrai nom : il figure sur vos factures.');break;}f.name=((f.prenom||'').trim()+' '+(f.nom||'').trim()).trim();const psd=pseudoAGarder(S.account&&S.account.name,S.account&&S.account.email,S.account&&S.account.pseudo);const isPro=!!f.isPro;const company=isPro?(f.company||'').trim():'';const siret=isPro?(f.siret||'').replace(/\s/g,''):'';if(isPro&&siret&&siret.length!==14){toast('SIRET invalide (14 chiffres)');break;}const nm=f.name.trim(),ph=(f.phone||'').trim();const pht=f.photo||(S.account&&S.account.photo)||'';S.account=Object.assign({},S.account,{name:nm,prenom:f.prenom.trim(),nom:f.nom.trim(),zone:f.zone,phone:ph,photo:pht,isPro:isPro,company:company,siret:siret},psd?{pseudo:psd}:{});S.clientForm=Object.assign({},S.clientForm,{name:nm,zone:f.zone,photo:pht});saveAccount(S.account);if(FB&&FB.auth&&FB.auth.currentUser){const uid=FB.auth.currentUser.uid;if(pht)savePhotoLocal(uid,pht);
         // On n'écrit JAMAIS une photo vide : si pht est absent, on omet le champ pour que
         // « merge » conserve la photo déjà enregistrée (ne jamais l'effacer par accident).
-        const upd={name:nm,zone:f.zone,phone:ph,isPro:isPro,company:company,siret:siret};if(pht)upd.photo=pht;try{FB.f.setDoc(FB.f.doc(FB.db,'users',uid),upd,{merge:true}).then(function(){toast('Informations enregistrées ✓');}).catch(function(e){toast('⚠︎ Profil non enregistré : '+fbErrTxt(e));});}catch(e){toast('⚠︎ Profil : '+fbErrTxt(e));}}else{toast('Informations mises à jour');}saveClientCloud();S.profileForm=null;render();break;}
+        const upd={name:nm,prenom:f.prenom.trim(),nom:f.nom.trim(),zone:f.zone,phone:ph,isPro:isPro,company:company,siret:siret};if(pht)upd.photo=pht;if(psd)upd.pseudo=psd;try{FB.f.setDoc(FB.f.doc(FB.db,'users',uid),upd,{merge:true}).then(function(){toast('Informations enregistrées ✓');}).catch(function(e){toast('⚠︎ Profil non enregistré : '+fbErrTxt(e));});}catch(e){toast('⚠︎ Profil : '+fbErrTxt(e));}}else{toast('Informations mises à jour');}saveClientCloud();S.profileForm=null;render();break;}
       case 'add-card':S.cardForm=true;render();break;
       case 'card-cancel':S.cardForm=false;render();break;
       case 'card-setup':setupPayCard();break;
@@ -24296,8 +24430,11 @@
     const dn=e.target.closest('[data-dnet]');if(dn&&S.proForm){S.proForm.desiredNet=S.proForm.desiredNet||{};S.proForm.desiredNet[dn.dataset.dnet]=dn.value;refreshProSubmit();}
     const pad=e.target.closest('[data-padnet]');if(pad&&S.proAddForm){S.proAddForm.desiredNet=S.proAddForm.desiredNet||{};S.proAddForm.desiredNet[pad.dataset.padnet]=pad.value;}
     const csf=e.target.closest('[data-csf]');if(csf&&S.concSignup){S.concSignup[csf.dataset.csf]=csf.value;const b2=document.querySelector('[data-act="conc-submit"]');if(b2)b2.disabled=!concSignupOk(S.concSignup);}
-    const cf=e.target.closest('[data-cf]');if(cf){S.clientForm[cf.dataset.cf]=cf.value;const fb=document.querySelector('[data-act="finish-onboard"]');const c=S.clientForm;if(fb)fb.disabled=!((c.name||'').trim().length>1&&/.+@.+\..+/.test(c.email||'')&&(c.password||'').length>=6&&c.password===c.password2&&!!c.terms);}
-    const pf2=e.target.closest('[data-pf2]');if(pf2&&S.profileForm){S.profileForm[pf2.dataset.pf2]=pf2.value;const sb=document.querySelector('[data-act="save-profile"]');if(sb)sb.disabled=!((S.profileForm.name||'').trim().length>1);}
+    const cf=e.target.closest('[data-cf]');if(cf){S.clientForm[cf.dataset.cf]=cf.value;const c=S.clientForm;
+      if(cf.dataset.cf==='prenom'||cf.dataset.cf==='nom'){c.name=((c.prenom||'').trim()+' '+(c.nom||'').trim()).trim();
+        const er=document.querySelector('[data-cf-err]');if(er){const t=(c.prenom&&champIdentite(c.prenom,c.email))?'Indiquez votre vrai prénom : il figure sur vos factures.':((c.nom&&champIdentite(c.nom,c.email))?'Indiquez votre vrai nom : il figure sur vos factures.':'');er.textContent=(typeof trOne==='function')?trOne(t):t;er.style.display=t?'':'none';}}
+      const fb=document.querySelector('[data-act="finish-onboard"]');if(fb)fb.disabled=!(inscriptionOk(c)&&!!c.terms);}
+    const pf2=e.target.closest('[data-pf2]');if(pf2&&S.profileForm){S.profileForm[pf2.dataset.pf2]=pf2.value;const f2=S.profileForm;f2.name=((f2.prenom||'').trim()+' '+(f2.nom||'').trim()).trim();const sb=document.querySelector('[data-act="save-profile"]');if(sb)sb.disabled=!(!champIdentite(f2.prenom,f2.email)&&!champIdentite(f2.nom,f2.email));}
     const peb=e.target.closest('[data-proeditbio]');if(peb){S.proContactForm=S.proContactForm||{};S.proContactForm.bio=peb.value;}
     const pei=e.target.closest('[data-proeditiban]');if(pei){S.proContactForm=S.proContactForm||{};S.proContactForm.iban=pei.value;}
     const pea=e.target.closest('[data-proeditaddr]');if(pea){S.proContactForm=S.proContactForm||{};S.proContactForm.address=pea.value;}
@@ -25748,7 +25885,8 @@
         // nom ni une date d'inscription (ficheSiAbsente relit, dans la même transaction).
         try{ await ficheSiAbsente(ref,fiche); }catch(_){}
       }
-      S.account={name:name,email:user.email||'',zone:zone,uid:user.uid,photo:photo,phone:(data&&data.phone)||'',isPro:!!(data&&data.isPro),company:(data&&data.company)||'',siret:(data&&data.siret)||''};
+      S.account={name:name,email:user.email||'',zone:zone,uid:user.uid,photo:photo,phone:(data&&data.phone)||'',
+        prenom:(data&&data.prenom)||'',nom:(data&&data.nom)||'',pseudo:(data&&data.pseudo)||'',isPro:!!(data&&data.isPro),company:(data&&data.company)||'',siret:(data&&data.siret)||''};
       // Les jalons déjà posés, relus AVANT d'en poser un : sans cela, chaque ouverture
       // réécrirait la fiche et la date du premier franchissement serait perdue.
       S.jalons=(data&&data.jalons&&typeof data.jalons==='object')?Object.assign({},data.jalons):{};
@@ -25989,7 +26127,7 @@
       // reconstruisait une fiche SANS acceptation, et la console affichait « Non
       // acceptées » devant quelqu'un qui avait bel et bien coché la case. On réessaie,
       // et un échec se voit au lieu de disparaître.
-      const fiche={name:c.name.trim(),email:c.email.trim(),zone:c.zone,photo:c.photo||'',role:'client',acceptedTerms:true,termsVersion:TERMS_VERSION,termsAt:FB.f.serverTimestamp(),createdAt:FB.f.serverTimestamp()};
+      const fiche={name:c.name.trim(),prenom:(c.prenom||'').trim(),nom:(c.nom||'').trim(),email:c.email.trim(),zone:c.zone,photo:c.photo||'',role:'client',acceptedTerms:true,termsVersion:TERMS_VERSION,termsAt:FB.f.serverTimestamp(),createdAt:FB.f.serverTimestamp()};
       let ecrit=false;
       for(let essai=0;essai<2&&!ecrit;essai++){
         try{ await FB.f.setDoc(FB.f.doc(FB.db,'users',cred.user.uid),fiche,{merge:true}); ecrit=true; }
