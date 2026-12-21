@@ -82,6 +82,28 @@ const clip = (p) => p.evaluate(() => { const c = document.querySelector('.card .
   });
   await p.waitForTimeout(400);
   await p.screenshot({ path: path.join(SORTIE, '2-apres-nom-a-la-commande.png') });
+  await p.close();
+  // 3. Le profil : « Prénom & nom » devient deux champs, pour tous les comptes.
+  p = await ouvrir(b, 900);
+  const profil = () => p.evaluate(() => {
+    document.body.classList.add('standalone'); const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none';
+    const S = window.__S; S.lang = 'fr'; S.onboarded = true; S.guest = false; S.demoMode = false; S.persona = 'client'; S.authView = null;
+    S.account = { name: 'Guillaume', email: 'guillaume@exemple.fr', uid: 'g1', role: 'client', zone: 'Gustavia', phone: '' };
+    S.clientNav = 'account'; S.mission = null; S.draft = null;
+    S.profileForm = { name: 'Guillaume', email: 'guillaume@exemple.fr', phone: '', zone: 'Gustavia', photo: '' }; window.__render(); window.scrollTo(0, 0); });
+  await profil(); await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(SORTIE, '3-avant-profil.png'), clip: { x: 0, y: 0, width: 390, height: 860 } });
+  await p.evaluate(() => {
+    const champ = document.querySelector('[data-pf2="name"]').closest('.field');
+    const d = document.createElement('div');
+    d.innerHTML = `<div class="row" style="gap:10px;align-items:flex-start">
+      <div class="field" style="flex:1;min-width:0"><label>Prénom</label><input class="txt" value="Guillaume" placeholder="Prénom"></div>
+      <div class="field" style="flex:1;min-width:0"><label>Nom</label><input class="txt" value="" placeholder="Nom"></div></div>`;
+    champ.replaceWith(...d.childNodes);
+    const sub = document.querySelector('.pad .sub'); if (sub) sub.textContent = 'Vos prénom et nom figurent sur vos factures. L’e-mail sert d’identifiant de connexion.';
+  });
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: path.join(SORTIE, '3-apres-profil.png'), clip: { x: 0, y: 0, width: 390, height: 860 } });
   await b.close();
   console.log('maquettes : ' + SORTIE);
 })().catch((e) => { console.error(e); process.exit(1); });
