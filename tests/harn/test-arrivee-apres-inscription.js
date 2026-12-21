@@ -43,7 +43,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     S._resumeOrder = !!avecCommande;
     S.payStep = false; S.payEdit = false;
     S.authView = 'signup'; S.onbStep = 1;
-    S.clientForm = { name: 'Nina Berthier', email: 'nina@exemple.fr', zone: 'Gustavia',
+    S.clientForm = { name: 'Nina Berthier', prenom: 'Nina', nom: 'Berthier', email: 'nina@exemple.fr', zone: 'Gustavia',
       password: 'motdepasse', password2: 'motdepasse', photo: '', terms: true };
     window.__render();
     document.querySelector('[data-act="finish-onboard"]').click();
