@@ -31,11 +31,13 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     return { s: I.champ('sugillan0806', 'sugillan0806@gmail.com'), g: I.champ('Guillaume', 'x@y.fr'), v: I.champ('', ''), un: I.champ('G', ''),
       decoupe: I.compte({ name: 'Guillaume Martin' }), pseudo: I.compte({ name: 'sugillan0806', email: 'sugillan0806@gmail.com' }),
       manqueTel: I.manque({ prenom: 'Guillaume', nom: 'Martin', phone: '' }), complet: I.manque({ prenom: 'Guillaume', nom: 'Martin', phone: '+590 690 12 34 56' }),
-      garde: I.pseudo('sugillan0806', 'sugillan0806@gmail.com', ''), pasGarde: I.pseudo('Guillaume', 'x@y.fr', '') }; } catch (e) { return null; } });
+      garde: I.pseudo('sugillan0806', 'sugillan0806@gmail.com', ''), pasGarde: I.pseudo('Guillaume', 'x@y.fr', ''),
+      prenomEmail: I.champ('Guillaume', 'guillaume@gmail.com') }; } catch (e) { return null; } });
   ok(!!A && A.s === 'pseudo' && A.g === '' && A.v === 'vide' && A.un === 'pseudo', 'pseudo refusé, prénom accepté, vide et une lettre refusés');
   ok(!!A && A.decoupe.prenom === 'Guillaume' && A.decoupe.nom === 'Martin' && A.pseudo.prenom === '' && A.pseudo.nom === '', 'un nom complet se propose découpé ; un pseudo ne se découpe pas');
   ok(!!A && A.manqueTel === true && A.complet === false, 'sans téléphone il manque quelque chose ; complet, rien');
   ok(!!A && A.garde === 'sugillan0806' && A.pasGarde === '', 'le pseudo est gardé, un vrai nom n’est pas pris pour un pseudo');
+  ok(!!A && A.prenomEmail === '', '« Guillaume » avec guillaume@gmail.com reste un vrai prénom (relevé par la suite)');
 
   console.log('B — l’inscription par e-mail');
   const B = await p.evaluate(async (FBMOCK) => { eval(FBMOCK);
