@@ -3883,7 +3883,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='956';
+  const VERSION_APP='957';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -12995,7 +12995,7 @@
         ${al.length?`<div class="row" style="gap:5px;margin-top:6px;flex-wrap:wrap">${al.join('')}</div>`:''}
       </div></button>`;}).join(''):`<p class="mini" style="margin-top:8px;color:var(--muted)">Aucun prestataire inscrit pour l’instant.</p>`;
     const cliList=clis.length?clis.map(cc=>{const c=acctChip(cc.status);return `<button class="card listrow" data-adm="cli:${cc.id}">${admDot(admCliNew(cc))}${avatarPhoto(cc.photo,inits(cc.name),'sm')}<div class="lr-main">
-      <div class="row between" style="gap:8px;align-items:center"><b class="lr-name">${esc(cc.name)}</b><span class="chip ${cc.alsoPro?'teal':c[0]}" style="flex:none">${cc.alsoPro?'Devenu prestataire':c[1]}</span></div>
+      <div class="row between" style="gap:8px;align-items:center"><b class="lr-name">${esc(cc.name)}</b><span class="chip ${cc.alsoPro?'teal':c[0]}" style="flex:none">${cc.alsoPro?(cc.viaCommande?(cc.role==='concierge'?'Conciergerie':'Prestataire'):'Devenu prestataire'):c[1]}</span></div>
       <div class="mini lr-sub">${esc(migZone(cc.zone))} · ${cc.bookings} réservation${cc.bookings>1?'s':''}</div>
     </div></button>`;}).join(''):`<p class="mini" style="margin-top:8px;color:var(--muted)">Aucun client inscrit pour l’instant.</p>`;
     const refList=refA.map(a=>`<div class="card" style="padding:12px;margin-top:8px;border-left:4px solid var(--hair)"><div class="row" style="gap:11px;align-items:flex-start">${avatarPhoto(a.photo,inits(a.name),'sm')}<div style="flex:1;min-width:0"><div class="row between" style="gap:8px;align-items:center"><b class="lr-name">${esc(a.name)}</b><span class="chip grey" style="flex:none">Refusé</span></div><div class="mini lr-sub">${catShort(a.cats)} · ${esc(migZone(a.zone))}</div></div></div>${a.reason?`<p class="mini" style="margin-top:6px;color:var(--coral-deep)">Motif&nbsp;: ${esc(a.reason)}</p>`:''}${contactRow(a)}<div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" data-adm="reexam-art:${a.id}">Réexaminer</button><button class="btn ghost sm" data-adm="art:${a.id}">Fiche</button></div></div>`).join('');
@@ -13313,6 +13313,12 @@
        nommée : `liste.map(cmdLigne)` aurait passé l'INDICE en second argument, donc une
        première ligne avec son métier et toutes les suivantes sans — le piège classique,
        et il est silencieux. */
+    /* LA FICHE DE QUI A COMMANDÉ, d'un toucher (l'éditeur, 21/12/2026). La commande ne
+       porte que le prénom : sans lien, il fallait chercher le compte à la main. */
+    const cmdFiche=function(r){
+      if(!r||!r.uid)return '';
+      return `<button class="linklike mini" data-adm="cmd-fiche:${esc(r.id||'')}" style="display:block;margin-top:8px;font-weight:700">${I.user} Fiche de ${esc(r.client||'la cliente ou du client')} ›</button>`;
+    };
     const cmdLigne=function(r,sansMetier){
       const L=(BK_CONNUS.indexOf(r.status)>=0)?bkStatus(r.status)
         :(FIN_LIB[r.status]||REQ_LIB[r.status]||['grey',r.status,'']);
@@ -13360,6 +13366,7 @@
         </button>
         ${av?cmdAvancement(av,pliee):''}
         ${pliee?((r.status==='expired'&&r.aTort?cmdFin(r):'')+(av?'':`${(r.diff&&r.diff.motif!=='envoyee'&&r.diff.motif!=='relancee')?cmdDiffusion(r):''}${cmdReponses(r,true)}`)):`${av?`<button class="linklike mini" data-fold="${esc(diffCle)}" style="margin-top:8px;color:var(--muted)">Diffusion ${diffOuverte?'▾':'›'}</button>`:''}${(!av||diffOuverte)?`${cmdDiffusion(r)}${cmdReponses(r)}${cmdNonPrevenus(r)}${cmdRelance(r)}`:''}${cmdEssai(r)}
+        ${cmdFiche(r)}
         ${cmdFin(r)}
         ${cmdClore(r)}`}
       </div>`;
@@ -15366,7 +15373,7 @@
            dresser une liste. */
         const reqs=[];
         snap.forEach(function(docu){reqs.push(reqPourConsole(docu.id,docu.data()||{}));});
-        S.adminReqs=reqs; S.adminReqsLus=true;
+        S.adminReqs=reqs; S.adminReqsLus=true; majClientsConsole();
         snap.forEach(function(docu){
           const r=docu.data()||{};
           const chat=srt(r.messages),supC=srt(r.supportClient),supP=srt(r.supportPro);
@@ -15601,8 +15608,24 @@
     const e = (c && c.carteEtat) || 'aucune';
     return e === 'aucune' || e === 'client-mollie';
   }
+  /* QUI A COMMANDÉ EST UN CLIENT (l'éditeur, 21/12/2026 : « je vois Guillaume qui a passé
+     la commande, mais dans les clients je ne trouve pas de Guillaume »). Un compte
+     prestataire ou conciergerie n'était listé que s'il portait déjà une trace d'achat
+     RÉGLÉ ; une commande en cours n'en était pas une, et son auteur restait introuvable.
+     On garde donc ces comptes de côté (`autres`) et l'on ajoute ceux qui ont une commande,
+     quelle qu'elle soit. Pure : la liste se refait quand les comptes OU les commandes
+     changent (`majClientsConsole`). */
+  function clientsDuParc(base,autres,reqs){
+    const qui={};(reqs||[]).forEach(function(r){if(r&&r.uid)qui[r.uid]=1;});
+    return (base||[]).concat((autres||[]).filter(function(a){return !!qui[a.uid];}))
+      .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  }
+  function majClientsConsole(){
+    if(!S._clientsBase)return;
+    S.adminClients=clientsDuParc(S._clientsBase,S._comptesAutres,S.adminReqs);
+  }
   function buildAdminClients(snap){
-    const out=[];
+    const out=[],autres=[];
     snap.forEach(function(docu){
       const d=docu.data()||{};
       const role=d.role||'client';
@@ -15624,8 +15647,10 @@
         ||carte.etat==='mandat'
         ||(Array.isArray(d.recurring)&&d.recurring.length>0)
         ||d.wasClient===true;
-      if(role!=='client'&&!traceClient)return;      // artisans et conciergeries ont leur propre liste
-      out.push({id:docu.id,uid:docu.id,real:true,role:role,alsoPro:role!=='client',
+      // Artisans et conciergeries ont leur propre liste : sans trace d'achat, ils ne
+      // rejoignent celle-ci que s'ils ont passé une commande (clientsDuParc).
+      const viaCommande=(role!=='client'&&!traceClient);
+      (viaCommande?autres:out).push({id:docu.id,viaCommande:viaCommande,uid:docu.id,real:true,role:role,alsoPro:role!=='client',
         name:d.name||'Client',email:d.email||'',phone:d.phone||'',zone:d.zone||'—',photo:d.photo||'',
         status:d.status||'valide',
         card:carte.texte, carteEtat:carte.etat,
@@ -15646,8 +15671,8 @@
         proSuggestAt:(d.proSuggestAt&&d.proSuggestAt.toMillis)?d.proSuggestAt.toMillis():0,
         proSuggestAnsweredAt:(d.proSuggestAnsweredAt&&d.proSuggestAnsweredAt.toMillis)?d.proSuggestAnsweredAt.toMillis():0});
     });
-    out.sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
-    S.adminClients=out; S.adminClisLoaded=true;
+    S._clientsBase=out; S._comptesAutres=autres;
+    majClientsConsole(); S.adminClisLoaded=true;
   }
   // Comptes portant le rôle « artisan ». Ceux qui n'ont PAS de fiche dans `artisans`
   // n'ont jamais envoyé leur candidature : ils sont invisibles de la console alors
@@ -18327,7 +18352,7 @@
     S.jalons={};
     S.addresses=[];S.addrDefault=null;S.history=[];S.recurring=[];S.card=null;S.mission=null;S.missions=[];S.proMissions=[];S.proReqView=null;S.proSkipped=[];S.proSkipAt={};
     S.proHistory=[];S.agenda=[];S.proEarnings=0;S.proJobsToday=0;S.proJobsTotal=0;
-    S.adminArtisans=[];S.adminClients=[];S.adminBookings=[];S.adminCommission=0;S.adminConcierges=[];S.adminDrafts=[];S.adminArtsLoaded=false;S.adminClisLoaded=false;S.adminReqsLus=false;S.adminReqs=null;
+    S.adminArtisans=[];S.adminClients=[];S._clientsBase=null;S._comptesAutres=[];S.adminBookings=[];S.adminCommission=0;S.adminConcierges=[];S.adminDrafts=[];S.adminArtsLoaded=false;S.adminClisLoaded=false;S.adminReqsLus=false;S.adminReqs=null;
     S.concClients=[];S.concOrders=[];S.concEarn=0;
     // Renfort (bêta) : rien ne doit survivre à un changement de compte.
     S.renforts=[];S.renfortsLoaded=false;S.renfortForm=null;S.renfortView=false;S._rfLoading=false;S._rfCancel=null;
@@ -22099,6 +22124,16 @@
       // Ouvre la messagerie interne Ti-Services avec ce prestataire (même s'il n'a pas
       // encore de conversation). L'admin peut ainsi l'écrire directement depuis sa fiche.
       else if(act==='art-msg'){const a=(S.adminArtisans||[]).find(x=>x.id===id||x.uid===id);const uid2=(a&&a.uid)||id;const ex=(S.adminGeneral||[]).find(x=>x.uid===uid2);S.genUser=ex||{uid:uid2,name:(a&&a.name)||'Prestataire',role:'artisan',support:[],supReadUser:0,supReadAdmin:0};S.generalSupport=true;S.support=false;S.supportSide=null;S.adminSupervise=false;S.admin.view='msg';S.mission=null;markGenSupportReadAdmin();render();return;}
+      /* De la commande à la fiche : client d'abord (toute personne qui a commandé y est),
+         prestataire sinon ; sinon on le DIT plutôt que de ne rien ouvrir. */
+      else if(act==='cmd-fiche'){
+        const rq=(S.adminReqs||[]).find(function(x){return x.id===id;});const u=rq&&rq.uid;
+        const c=u&&(S.adminClients||[]).find(function(x){return (x.uid||x.id)===u;});
+        const a=!c&&u&&(S.adminArtisans||[]).find(function(x){return (x.uid||x.id)===u;});
+        if(c){S.admin.view='cli';S.admin.sel=c.id;}
+        else if(a){S.admin.view='art';S.admin.sel=a.id;}
+        else{toast(S.adminClisLoaded?'Ce compte n’a pas de fiche dans la console (compte supprimé ?)':'Fiches en cours de chargement, réessayez dans un instant');return;}
+      }
       else if(act==='cli'){S.admin.view='cli';S.admin.sel=id;try{const c=(S.adminClients||[]).find(function(x){return x.id===id;});admSeenSet('cli:'+id,c?admCliSig(c):'');}catch(_){}}
       else if(act==='valid-art'){changerStatutArtisan(S.adminArtisans.find(x=>x.id===id),'valide');}
       else if(act==='rej-art'){changerStatutArtisan(S.adminArtisans.find(x=>x.id===id),'refuse');}
@@ -22689,7 +22724,7 @@
         S._purgeBusy=null;
         S._purgeBilan={uid:uid,txt:'Purge terminée, '+(bouts.length?bouts.join(', '):'rien à effacer')+'.'};
         // La fiche vient de disparaître : on revient à la liste.
-        S.adminClients=(S.adminClients||[]).filter(function(x){return (x.uid||x.id)!==uid;});
+        S.adminClients=(S.adminClients||[]).filter(function(x){return (x.uid||x.id)!==uid;});if(S._clientsBase)S._clientsBase=S._clientsBase.filter(function(x){return (x.uid||x.id)!==uid;});
         S.adminArtisans=(S.adminArtisans||[]).filter(function(x){return (x.uid||x.id)!==uid;});
         S.admin.view='home';S.admin.sel=null;render();
         toast('Compte purgé ✓');

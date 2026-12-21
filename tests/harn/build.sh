@@ -16,6 +16,8 @@ sed 's/function render(){/function render(){window.__S=S;window.__render=render;
      s/^  function parcoursClients(clients,parClient,maintenant){/  window.__parcours=function(c,p,m){return parcoursClients(c,p,m);};\n  function parcoursClients(clients,parClient,maintenant){/
      s/^  function jalonClient(cle){/  window.__jalon=function(c){return jalonClient(c);};\n  function jalonClient(cle){/
      s/^  function activeServicesFromArtisans(){/  window.__dispo=function(){return activeServicesFromArtisans();};\n  function activeServicesFromArtisans(){/
+     s/^  function clientsDuParc(base,autres,reqs){/  window.__clients={parc:function(b,a,r){return clientsDuParc(b,a,r);}};\n  function clientsDuParc(base,autres,reqs){/
+     s/^  function buildAdminClients(snap){/  window.__buildClients=function(x){return buildAdminClients(x);};\n  function buildAdminClients(snap){/
      s/^  function parcoursPro(drafts){/  window.__pro={parcours:function(d){return parcoursPro(d);},jalons:function(f){return jalonsProDe(f);},etapes:function(){return PRO_ETAPES;}};\n  function parcoursPro(drafts){/
      s/^  async function fbProSignup(f){/  window.__envoyer=function(f){return fbProSignup(f);};\n  async function fbProSignup(f){/
      s/^  async function persistRequest(m){/  window.__demande=function(m){return persistRequest(m);};\n  async function persistRequest(m){/
