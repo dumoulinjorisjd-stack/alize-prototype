@@ -82,6 +82,17 @@ const clip = (p) => p.evaluate(() => { const c = document.querySelector('.card .
   });
   await p.waitForTimeout(400);
   await p.screenshot({ path: path.join(SORTIE, '2-apres-nom-a-la-commande.png') });
+  // 2 bis. La même feuille avec le téléphone (Google ne le donne pas).
+  await p.evaluate(() => {
+    const sh = document.querySelector('.sheet'); const bt = sh.querySelector('.btn.primary');
+    const d = document.createElement('div');
+    d.innerHTML = `<div class="field" style="margin-top:2px"><label>Téléphone</label><div class="row" style="gap:8px"><select class="txt" style="flex:0 0 96px"><option>+590</option></select><input class="txt" style="flex:1;min-width:0" placeholder="690 00 00 00"></div><p class="mini" style="margin-top:5px">Pour que le prestataire puisse vous joindre le jour du rendez-vous.</p></div>`;
+    sh.insertBefore(d.firstChild, bt);
+    sh.querySelector('p.mini').textContent = 'Vos prénom et nom figurent sur vos factures. Le prestataire ne voit que votre prénom.';
+    sh.querySelector('.h-hello').textContent = 'Vos coordonnées';
+  });
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: path.join(SORTIE, '2-variante-avec-telephone.png') });
   await p.close();
   // 3. Le profil : « Prénom & nom » devient deux champs, pour tous les comptes.
   p = await ouvrir(b, 900);
