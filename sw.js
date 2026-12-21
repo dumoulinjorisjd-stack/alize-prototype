@@ -1,5 +1,5 @@
 /* Ti-Services — service worker (coquille hors-ligne) */
-const CACHE = 'ti-services-v957';
+const CACHE = 'ti-services-v958';
 const SHELL = [
   './',
   './index.html',
