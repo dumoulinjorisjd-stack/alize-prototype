@@ -209,7 +209,7 @@ function realErrors(errs) {
     // l'accueil (« enter-guest »), puis « Créer un compte ».
     await clic(page, '[data-act="enter-guest"]'); await page.waitForTimeout(400);
     await clic(page, '[data-act="guest-signup"]'); await page.waitForTimeout(500);
-    await page.fill('[data-cf="name"]', 'Jean Test');
+    await page.fill('[data-cf="prenom"]', 'Jean'); await page.fill('[data-cf="nom"]', 'Test');
     await page.fill('[data-cf="email"]', 'jean@test.fr');
     await page.fill('[data-cf="password"]', 'azerty');
     await page.fill('[data-cf="password2"]', 'azerty');
@@ -285,7 +285,7 @@ function realErrors(errs) {
     // l'accueil (« enter-guest »), puis « Créer un compte ».
     await clic(page, '[data-act="enter-guest"]'); await page.waitForTimeout(400);
     await clic(page, '[data-act="guest-signup"]'); await page.waitForTimeout(500);
-    await page.fill('[data-cf="name"]', 'Zoé Test');
+    await page.fill('[data-cf="prenom"]', 'Zoé'); await page.fill('[data-cf="nom"]', 'Test');
     await page.fill('[data-cf="email"]', 'zoe@test.fr');
     await page.fill('[data-cf="password"]', 'azerty');
     await page.fill('[data-cf="password2"]', 'azerty');
