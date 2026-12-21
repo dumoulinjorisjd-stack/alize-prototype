@@ -25581,20 +25581,31 @@
       // sans réponse (réseau capricieux, blocage) laisse la personne devant un écran
       // qui ne bouge plus. On préfère prévenir et laisser réessayer.
       let data=null; let lent=false;
-      try{
-        const snap=await Promise.race([
-          FB.f.getDoc(ref),
-          new Promise(function(_,rej){setTimeout(function(){rej({code:'app/timeout'});},10000);})
-        ]);
-        data=snap.exists()?snap.data():null;
-      }catch(e){
-        /* TOUTE LECTURE EN ÉCHEC ARRÊTE, PAS SEULEMENT LA LENTE (l'éditeur, 21/12/2026).
-           Une erreur autre que le délai (réseau coupé, refus passager) laissait `data`
-           vide et la suite croyait la fiche ABSENTE : la « réparation » la réécrivait,
-           nom remplacé par le début de l'e-mail et date d'inscription perdue. Relevé sur
-           un client inscrit à 05:22 sous « Guillaume », réécrit « sugillan0806 » à 17:52. */
-        lent=true;
-        toast(e&&e.code==='app/timeout'?'Serveur trop lent, réessayez dans un instant.':('⚠︎ Lecture du compte impossible : '+fbErrTxt(e)));
+      /* TROIS ESSAIS AVANT DE RENONCER (l'éditeur, 21/12/2026). L'app ne garde pas de copie
+         locale de la base : un trou de réseau de quelques secondes à l'ouverture (wifi qui
+         passe en 4G) suffisait à faire échouer la lecture. Un délai dépassé, lui, ne se
+         retente pas : on a déjà attendu dix secondes. */
+      const LECTURE_ESSAIS=3;
+      for(let essai=1;essai<=LECTURE_ESSAIS;essai++){
+        try{
+          const snap=await Promise.race([
+            FB.f.getDoc(ref),
+            new Promise(function(_,rej){setTimeout(function(){rej({code:'app/timeout'});},10000);})
+          ]);
+          data=snap.exists()?snap.data():null;
+          break;
+        }catch(e){
+          if(essai<LECTURE_ESSAIS&&!(e&&e.code==='app/timeout')){await new Promise(function(r){setTimeout(r,1500);});continue;}
+          /* TOUTE LECTURE EN ÉCHEC ARRÊTE, PAS SEULEMENT LA LENTE (l'éditeur, 21/12/2026).
+             Une erreur autre que le délai (réseau coupé, refus passager) laissait `data`
+             vide et la suite croyait la fiche ABSENTE : la « réparation » la réécrivait,
+             nom remplacé par le début de l'e-mail et date d'inscription perdue. Relevé sur
+             un client inscrit à 05:22 sous « Guillaume », réécrit « sugillan0806 » à 17:52. */
+          lent=true;
+          toast(e&&e.code==='app/timeout'?'Serveur trop lent, réessayez dans un instant.'
+            :(e&&e.code==='unavailable')?'Pas de connexion, réessayez dans un instant.'
+            :('⚠︎ Lecture du compte impossible : '+fbErrTxt(e)));
+        }
       }
       // Lecture en échec : on ne devine pas un rôle sur du vide (on créerait un compte
       // client à un prestataire), et l'on ne répare pas une fiche qu'on n'a pas lue.

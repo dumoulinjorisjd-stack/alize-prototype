@@ -27,22 +27,33 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     const cu = { uid: 'g1', email: 'sugillan0806@gmail.com', displayName: null, providerData: [{ providerId: 'password' }] };
     const vide = { exists: () => false, data: () => null };
     window.__setFB({ auth: { currentUser: cu }, a: {}, db: {},
-      f: { getDoc: (r) => { if (/^users\//.test(r.path)) { if (mode === 'panne') return Promise.reject({ code: 'unavailable', message: 'client offline' }); return Promise.resolve(vide); } return Promise.resolve(vide); },
+      f: { getDoc: (r) => { if (/^users\//.test(r.path)) { window.__lectures = (window.__lectures || 0) + 1;
+          if (mode === 'panne') return Promise.reject({ code: 'unavailable', message: 'client offline' });
+          if (mode === 'trou' && window.__lectures < 3) return Promise.reject({ code: 'unavailable', message: 'client offline' });
+          if (mode === 'trou') return Promise.resolve({ exists: () => true, data: () => ({ name: 'Guillaume', email: 'sugillan0806@gmail.com', role: 'client', zone: 'Gustavia' }) });
+          return Promise.resolve(vide); } return Promise.resolve(vide); },
         doc: (_, c, id) => ({ path: c + '/' + id }), setDoc: (r, d) => { window.__ecrits.push({ r: r.path, d }); return Promise.resolve(); },
         updateDoc: (r, d) => { window.__ecrits.push({ r: r.path, d }); return Promise.resolve(); }, onSnapshot: () => function () {},
         runTransaction: async (_db, fn) => fn({ get: () => Promise.resolve(vide), set: (r, d) => window.__ecrits.push({ r: r.path, d, tx: true }) }),
         collection: () => ({}), query: () => ({}), where: () => ({}), serverTimestamp: () => 0, arrayUnion: () => ({}), arrayRemove: () => ({}) },
       fn: { httpsCallable: () => () => Promise.resolve({ data: {} }) }, functions: {} });
     try { localStorage.removeItem('tiSignupIntent'); } catch (_) {}
+    window.__lectures = 0;
     const S = window.__S; S.lang = 'fr'; S.onboarded = false; S.persona = 'client'; S.account = null; S.clientForm = null;
     await window.__session(cu); await new Promise((r) => setTimeout(r, 50));
-    return { ecrits: window.__ecrits.filter((e) => /^users\//.test(e.r)), vue: S.authView, onb: S.onboarded }; }, mode);
+    return { ecrits: window.__ecrits.filter((e) => /^users\//.test(e.r)), vue: S.authView, onb: S.onboarded, lectures: window.__lectures,
+      nom: S.account && S.account.name, toast: (document.getElementById('toast') || {}).textContent || '' }; }, mode);
 
   console.log('A — lecture en échec');
   const p = await page();
   const A = await ouverture(p, 'panne');
   ok(A.ecrits.length === 0, 'aucune écriture sur la fiche (' + JSON.stringify(A.ecrits.map((e) => Object.keys(e.d))) + ')');
   ok(A.vue === 'login' && A.onb === false, 'retour à l’écran de connexion (' + A.vue + ')');
+  ok(A.lectures === 3 && /Pas de connexion, réessayez dans un instant/.test(A.toast), 'après trois essais, et il le dit (' + A.lectures + ' lectures, « ' + A.toast + ' »)');
+  console.log('A bis — un trou de réseau de deux lectures');
+  const A2 = await ouverture(p, 'trou');
+  ok(A2.lectures === 3 && A2.nom === 'Guillaume' && A2.ecrits.filter((e) => e.d && e.d.profilRepare).length === 0 && A2.vue !== 'login',
+    'le troisième essai lit la fiche : le compte s’ouvre sous « Guillaume », rien n’est réparé (' + JSON.stringify({ l: A2.lectures, n: A2.nom, v: A2.vue }) + ')');
   console.log('B — contrôle : fiche réellement absente');
   const B = await ouverture(p, 'absente');
   const cree = B.ecrits.find((e) => e.d && e.d.profilRepare === true);
