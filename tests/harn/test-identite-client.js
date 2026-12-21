@@ -27,11 +27,11 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     fn: { httpsCallable: () => () => new Promise(() => {}) }, functions: {} });`;
 
   console.log('A — les règles');
-  const A = await p.evaluate(() => { const I = window.__identite; if (!I) return null;
+  const A = await p.evaluate(() => { const I = window.__identite; if (!I) return null; try {
     return { s: I.champ('sugillan0806', 'sugillan0806@gmail.com'), g: I.champ('Guillaume', 'x@y.fr'), v: I.champ('', ''), un: I.champ('G', ''),
       decoupe: I.compte({ name: 'Guillaume Martin' }), pseudo: I.compte({ name: 'sugillan0806', email: 'sugillan0806@gmail.com' }),
       manqueTel: I.manque({ prenom: 'Guillaume', nom: 'Martin', phone: '' }), complet: I.manque({ prenom: 'Guillaume', nom: 'Martin', phone: '+590 690 12 34 56' }),
-      garde: I.pseudo('sugillan0806', 'sugillan0806@gmail.com', ''), pasGarde: I.pseudo('Guillaume', 'x@y.fr', '') }; });
+      garde: I.pseudo('sugillan0806', 'sugillan0806@gmail.com', ''), pasGarde: I.pseudo('Guillaume', 'x@y.fr', '') }; } catch (e) { return null; } });
   ok(!!A && A.s === 'pseudo' && A.g === '' && A.v === 'vide' && A.un === 'pseudo', 'pseudo refusé, prénom accepté, vide et une lettre refusés');
   ok(!!A && A.decoupe.prenom === 'Guillaume' && A.decoupe.nom === 'Martin' && A.pseudo.prenom === '' && A.pseudo.nom === '', 'un nom complet se propose découpé ; un pseudo ne se découpe pas');
   ok(!!A && A.manqueTel === true && A.complet === false, 'sans téléphone il manque quelque chose ; complet, rien');
@@ -43,8 +43,9 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none';
     const S = window.__S; S.lang = 'fr'; S.onboarded = false; S.guest = false; S.demoMode = false; S.persona = 'client'; S.account = null; S.authView = 'signup'; S.onbStep = 1;
     S.clientForm = { prenom: '', nom: '', name: '', email: 'g@exemple.fr', zone: 'Gustavia', password: 'abcdef', password2: 'abcdef', photo: '', terms: true }; window.__render();
-    const tape = (k, v) => { const el = document.querySelector('[data-cf="' + k + '"]'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const tape = (k, v) => { const el = document.querySelector('[data-cf="' + k + '"]'); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
     const champs = !!document.querySelector('[data-cf="prenom"]') && !!document.querySelector('[data-cf="nom"]') && !document.querySelector('[data-cf="name"]');
+    if (!champs) return { champs, err: '', bloque: false, libre: false, fiche: null };
     tape('prenom', 'sugillan0806'); tape('nom', 'Martin');
     const err = (document.querySelector('[data-cf-err]') || {}).textContent || ''; const bloque = document.querySelector('[data-act="finish-onboard"]').disabled;
     tape('prenom', 'Guillaume');
@@ -70,7 +71,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   const C1 = await commande({ name: 'sugillan0806', phone: '' });
   ok(C1.feuille && C1.titre === 'Vos coordonnées' && C1.prenom === '' && C1.nom === '' && C1.demandes === 0, 'pseudo sans téléphone : la feuille s’ouvre, vide, rien n’est commandé (' + JSON.stringify(C1) + ')');
   const C2 = await p.evaluate(async () => {
-    const sh = document.getElementById('identsheet'); const tape = (sel, v) => { const el = sh.querySelector(sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    const sh = document.getElementById('identsheet'); if (!sh) return { err1: '', u: null, ferme: false, clientName: null, compte: '' }; const tape = (sel, v) => { const el = sh.querySelector(sel); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
     tape('[data-idf="prenom"]', 'Guillaume'); tape('[data-idf="nom"]', 'Martin');
     sh.querySelector('[data-act="idf-save"]').click(); await new Promise((r) => setTimeout(r, 80));
     const err1 = (document.querySelector('[data-idf-err]') || {}).textContent || '';
@@ -93,7 +94,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
     S.account = { uid: 'g1', name: 'Guillaume Martin', email: 'g@exemple.fr', zone: 'Gustavia', phone: '+590 690 12 34 56' }; S.profileForm = null; S.draft = null; S.payStep = false;
     document.body.insertAdjacentHTML('beforeend', '<button id="tst-edit" data-act="edit-profile"></button>'); document.getElementById('tst-edit').click(); await new Promise((r) => setTimeout(r, 60));
     const pr = document.querySelector('[data-pf2="prenom"]'), no = document.querySelector('[data-pf2="nom"]');
-    const avant = { p: pr && pr.value, n: no && no.value };
+    const avant = { p: pr && pr.value, n: no && no.value }; if (!no) { document.getElementById('tst-edit').remove(); return { avant, u: null }; }
     no.value = 'Martin-Dupré'; no.dispatchEvent(new Event('input', { bubbles: true }));
     document.querySelector('[data-act="save-profile"]').click(); await new Promise((r) => setTimeout(r, 80));
     const u = window.__ecrits.filter((e) => e.r === 'users/g1' && e.d && 'nom' in e.d).map((e) => e.d).pop() || null; document.getElementById('tst-edit').remove();
