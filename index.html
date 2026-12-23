@@ -6231,6 +6231,14 @@
      déclarée TERMINÉE. Revenir à « acceptée » ne paie personne et ne coûte rien : cela
      rouvre simplement les deux portes qui existaient une seconde plus tôt. */
   function demarrageAnnulable(status){return String(status||'')==='working';}
+  /* LE DÉSISTEMENT SURVIT À UN « DÉMARRER » TOUCHÉ TROP TÔT (l'éditeur, 23/12/2026 : « la
+     liberté à un prestataire d'annuler la prestation s'il n'est finalement pas disponible,
+     sans frais pour personne — même s'il a cliqué sur démarrer par inadvertance »). Le lien
+     ne paraissait que sur une mission ACCEPTÉE : démarrée, il fallait deviner qu'on devait
+     d'abord revenir en arrière. Il reste offert tant que la prestation n'est pas déclarée
+     terminée. Mêmes effets qu'avant : rien n'est prélevé ni versé, la demande repart aux
+     autres prestataires (ou, pour un passage récurrent, au client), le client est prévenu. */
+  function desistementOuvert(status){const s=String(status||'');return s==='accepted'||s==='working';}
   /* LE FILET DE SÉCURITÉ DE LA CONSOLE ne couvrait que `pending`, c'est-à-dire exactement
      le seul état où l'on n'en a pas besoin : une demande en recherche s'annule déjà d'un
      geste chez le client. Une demande ACCEPTÉE ou « en cours », elle, ne se défaisait de
@@ -20813,10 +20821,10 @@
           :`<button class="btn primary" disabled style="opacity:.55">Démarrer la prestation</button>
             <p class="mini" style="margin-top:9px;color:var(--muted);line-height:1.5">${I.clock} Vous pourrez démarrer à partir du <b>${esc(dateHeureFr(d.ouvreA))}</b>. La prestation est prévue ${esc(jourAffiche(m))}${m.slot?' à '+esc(m.slot):''}.</p>`;})():`<button class="btn primary" data-act="pro-finish-start">J'ai terminé la prestation</button>`}${isDemo()?`<p class="mini" style="text-align:center;margin-top:10px"><button class="linklike" data-act="demo-go-client">${I.user} Voir côté client (démo)</button></p>`:''}</div>
       ${demarrageAnnulable(m.status)?`<p class="mini" style="text-align:center;margin-top:14px">${S.proUndoAsk?`<span style="color:var(--coral-deep)">Revenir en arrière&nbsp;? La mission redevient « à réaliser ».</span> <button class="linklike" data-act="pro-undo-start" style="color:var(--coral-deep);font-weight:700">Oui, je n’ai pas commencé</button> · <button class="linklike" data-act="pro-undo-cancel" style="color:var(--muted)">Non</button>`:`<button class="linklike" data-act="pro-undo-ask" style="color:var(--muted)">Je n’ai pas encore commencé</button>`}</p>`:''}
-      ${(m.status==='accepted'&&m.serieId)?`<p class="mini" style="text-align:center;margin-top:14px">${!declinPassagePossible(m,Date.now())?`<span style="color:var(--muted)">Passage dans moins de 48 h : prévenez le client par message.</span>`
+      ${(desistementOuvert(m.status)&&m.serieId)?`<p class="mini" style="text-align:center;margin-top:14px" data-desist>${!declinPassagePossible(m,Date.now())?`<span style="color:var(--muted)">Passage dans moins de 48 h : prévenez le client par message.</span>`
         :(S.proDeclinAsk?`<span style="color:var(--coral-deep)">Libérer ce passage ? Le client le proposera à quelqu’un d’autre, les suivants restent à vous.</span><br><button class="linklike" data-act="pro-passage-declin-ok" style="color:var(--coral-deep);font-weight:700;min-height:44px">Oui, je ne peux pas cette fois</button> · <button class="linklike" data-act="pro-passage-declin-non" style="min-height:44px">Annuler</button>`
           :`<button class="linklike" data-act="pro-passage-declin" style="color:var(--coral-deep);font-weight:700;min-height:44px">Je ne peux pas cette fois</button>`)}</p>`
-      :m.status==='accepted'?`<p class="mini" style="text-align:center;margin-top:14px">${S.proReopenAsk?`<span style="color:var(--coral-deep)">Rendre la mission&nbsp;? Elle repart aux autres artisans.</span><br><button class="linklike" data-act="pro-reopen-confirm" style="color:var(--coral-deep);font-weight:700">Oui, je me désiste</button> · <button class="linklike" data-act="pro-reopen-cancel">Annuler</button>`:`<button class="linklike" data-act="pro-reopen" style="color:var(--muted)">Je ne peux plus assurer cette mission</button>`}</p>`:''}</div>`;
+      :desistementOuvert(m.status)?`<p class="mini" style="text-align:center;margin-top:14px" data-desist>${S.proReopenAsk?`<span style="color:var(--coral-deep)">Rendre la mission&nbsp;? Elle repart aux autres artisans.</span><br><button class="linklike" data-act="pro-reopen-confirm" style="color:var(--coral-deep);font-weight:700">Oui, je me désiste</button> · <button class="linklike" data-act="pro-reopen-cancel">Annuler</button>`:`<button class="linklike" data-act="pro-reopen" style="color:var(--muted)">Je ne peux plus assurer cette mission</button>`}</p>`:''}</div>`;
   }
   function proFinish(){
     const m=S.mission;const fh=(m.finalHours!=null)?m.finalHours:m.duration;const adj=fh!==m.duration;const t=m.rate*fh;const d=fh-m.duration;
@@ -23323,7 +23331,7 @@
       /* LE PASSAGE REVIENT AU CLIENT, qui choisit de le proposer à quelqu'un d'autre
          (notifyClientStatus : « Passage à remplacer »). La série reste au prestataire. */
       case 'pro-passage-declin-ok':{const m=S.mission;S.proDeclinAsk=false;
-        if(m&&m.serieId&&m.status==='accepted'&&declinPassagePossible(m,Date.now())){
+        if(m&&m.serieId&&desistementOuvert(m.status)&&declinPassagePossible(m,Date.now())){
           const uid=(FB&&FB.auth&&FB.auth.currentUser&&FB.auth.currentUser.uid)||'';
           if(!isDemo())pushReqUpdate(m,{status:'declined',providerUid:null,declinedBy:uid,declinedName:S.proName||'',declinedAt:Date.now()});
           S.proMissions=(S.proMissions||[]).filter(function(x){return x!==m&&x.reqId!==m.reqId;});
