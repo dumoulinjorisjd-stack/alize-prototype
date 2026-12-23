@@ -105,7 +105,9 @@ const JOUR = 864e5, T = 1796065200000;
 
   console.log('\nC — le relevé est pris AVANT le filtre de la messagerie');
   const i1 = html.indexOf('S.adminReqs=reqs;');
-  const i2 = html.indexOf("if(!chat.length&&!supC.length&&!supP.length&&r.status!=='disputed')return;");
+  // Le filtre de la messagerie ne rend plus la main (v961 : chaque commande garde son fil
+  // pour qu'on puisse y écrire), il décide seulement de la liste : `if(garder)list.push`.
+  const i2 = html.indexOf("const garder=!!(chat.length||supC.length||supP.length||r.status==='disputed');");
   ok(i1 > 0 && i2 > i1,
     'sans quoi on ne compterait que les demandes QUI ONT UN MESSAGE — c’est-à-dire pas celles qu’on cherche');
   ok(!/onSnapshot\(FB\.f\.collection\(FB\.db,'requests'\)[\s\S]{0,40}?\)[\s\S]{0,4000}?onSnapshot\(FB\.f\.collection\(FB\.db,'requests'\)/.test(html),
