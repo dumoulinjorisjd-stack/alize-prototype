@@ -3885,7 +3885,7 @@
      Le numéro est le MÊME que celui du service worker (`CACHE` dans sw.js), et une
      épreuve refuse qu'ils divergent — sans quoi l'écran annoncerait une version que
      l'appareil n'exécute pas, ce qui est pire que de ne rien dire. */
-  const VERSION_APP='960';
+  const VERSION_APP='961';
   function legalFooter(role){
     const compte = role!=='public';
     return `<p class="mini" style="text-align:center;margin-top:16px;color:var(--muted);line-height:1.9"><span class="legal-titre">Documents légaux</span><span class="legal-links"><button class="linklike" data-act="view-cgu">CGU</button><button class="linklike" data-act="view-cgv">CGV</button><button class="linklike" data-act="view-mentions">Mentions légales</button><button class="linklike" data-act="view-confidentialite">Confidentialité</button>${compte?`<button class="linklike" data-act="view-suppression">Suppression de compte</button>`:''}${role==='pro'?`<button class="linklike" data-act="view-charte">Charte intervenant</button>`:''}</span></p>
@@ -13356,6 +13356,20 @@
       if(!r||!r.uid)return '';
       return `<button class="linklike mini" data-adm="cmd-fiche:${esc(r.id||'')}" style="display:block;margin-top:8px;font-weight:700">${I.user} Fiche de ${esc(r.client||'la cliente ou du client')} ›</button>`;
     };
+    /* ÉCRIRE DEPUIS LA COMMANDE (l'éditeur, 23/12/2026). Les deux fils de support de
+       CETTE commande, d'un toucher, et la discussion client ↔ prestataire quand elle
+       existe. Pas de prestataire, pas de bouton pour lui : il n'y aurait personne. */
+    const cmdMessages=function(r){
+      if(!r||!r.id)return '';
+      const th=(S.adminFilsTous||{})[r.id]||(S.adminThreads||[]).find(function(x){return x.reqId===r.id;});
+      const nb=function(a){return (a&&a.length)?` <span class="chip grey" style="padding:1px 7px">${a.length}</span>`:'';};
+      const sup=(th&&th.support)||{};
+      const b=[];
+      b.push(`<button class="btn ghost sm" data-adm="sup:${esc(r.id)}:client" data-ecrire="client" style="width:auto;padding:7px 11px">${I.support} Écrire à ${esc(r.client||'la cliente ou au client')}${nb(sup.client)}</button>`);
+      if(r.providerUid&&r.provider)b.push(`<button class="btn ghost sm" data-adm="sup:${esc(r.id)}:pro" data-ecrire="pro" style="width:auto;padding:7px 11px">${I.support} Écrire à ${esc(r.provider)}${nb(sup.pro)}</button>`);
+      if(th&&th.chat&&th.chat.length)b.push(`<button class="btn ghost sm" data-adm="supervise:${esc(r.id)}" data-ecrire="discussion" style="width:auto;padding:7px 11px">${I.chat} Leur discussion${nb(th.chat)}</button>`);
+      return `<div class="row" data-cmd-messages style="gap:7px;flex-wrap:wrap;margin-top:9px">${b.join('')}</div>`;
+    };
     const cmdLigne=function(r,sansMetier){
       const L=(BK_CONNUS.indexOf(r.status)>=0)?bkStatus(r.status)
         :(FIN_LIB[r.status]||REQ_LIB[r.status]||['grey',r.status,'']);
@@ -13404,6 +13418,7 @@
         ${av?cmdAvancement(av,pliee):''}
         ${pliee?((r.status==='expired'&&r.aTort?cmdFin(r):'')+(av?'':`${(r.diff&&r.diff.motif!=='envoyee'&&r.diff.motif!=='relancee')?cmdDiffusion(r):''}${cmdReponses(r,true)}`)):`${av?`<button class="linklike mini" data-fold="${esc(diffCle)}" style="margin-top:8px;color:var(--muted)">Diffusion ${diffOuverte?'▾':'›'}</button>`:''}${(!av||diffOuverte)?`${cmdDiffusion(r)}${cmdReponses(r)}${cmdNonPrevenus(r)}${cmdRelance(r)}`:''}${cmdEssai(r)}
         ${cmdFiche(r)}
+        ${cmdMessages(r)}
         ${cmdFin(r)}
         ${cmdClore(r)}`}
       </div>`;
@@ -15416,7 +15431,7 @@
       if(adminThreadsUnsub){try{adminThreadsUnsub();}catch(_){}}
       adminThreadsUnsub=FB.f.onSnapshot(FB.f.collection(FB.db,'requests'),function(snap){
         const srt=function(a){return (a||[]).slice().sort(function(x,y){return (x.at||0)-(y.at||0);});};
-        const list=[];
+        const list=[],tous={};
         /* LE RELEVÉ SE GREFFE SUR L'ÉCOUTE QUI TOURNAIT DÉJÀ — pas un second abonnement
            sur la même collection. Et il est pris AVANT le filtre de la messagerie :
            celle-ci jette toute demande sans message et sans litige, c'est-à-dire
@@ -15446,18 +15461,24 @@
           const chat=srt(r.messages),supC=srt(r.supportClient),supP=srt(r.supportPro);
           // On garde les conversations AVEC messages, ET tout litige en cours (à arbitrer)
           // même sans message — sinon il n'apparaîtrait pas dans la messagerie admin.
-          if(!chat.length&&!supC.length&&!supP.length&&r.status!=='disputed')return;
+          /* LA MESSAGERIE NE LISTE QUE LES FILS VIVANTS, MAIS ON PEUT ÉCRIRE SUR N'IMPORTE
+             QUELLE COMMANDE (l'éditeur, 23/12/2026 : « commande en cours, je n'ai pas un
+             bouton direct pour la messagerie, que ce soit pour le client ou le prestataire »).
+             Chaque commande garde donc son fil, même vide, dans `S.adminFilsTous` : la
+             carte de la console l'ouvre d'un toucher, et l'éditeur écrit le premier. */
+          const garder=!!(chat.length||supC.length||supP.length||r.status==='disputed');
           const lastAt=function(a){return a.length?(a[a.length-1].at||0):0;};
-          list.push({reqId:docu.id,clientName:r.clientName||'Client',providerName:r.providerName||'',providerUid:r.providerUid||'',clientUid:r.clientUid||'',svc:r.service,svcName:r.serviceName||svcNm(r.service),when:r.when||'',slot:r.acceptedSlot||r.slot||'',acceptedSlot:r.acceptedSlot||'',slotFlex:r.slotFlex||0,status:r.status||'',
+          const th=({reqId:docu.id,clientName:r.clientName||'Client',providerName:r.providerName||'',providerUid:r.providerUid||'',clientUid:r.clientUid||'',svc:r.service,svcName:r.serviceName||svcNm(r.service),when:r.when||'',slot:r.acceptedSlot||r.slot||'',acceptedSlot:r.acceptedSlot||'',slotFlex:r.slotFlex||0,status:r.status||'',
             // Champs nécessaires à l'arbitrage d'un litige directement depuis la messagerie
             // admin (carte « Litige à arbitrer » + règlement à la durée arbitrée, synchronisé
             // en base → le serveur capture le paiement Mollie sur finalHours).
             duration:(r.duration!=null?r.duration:1),rate:(r.rate!=null?r.rate:0),finalHours:(r.finalHours!=null?r.finalHours:null),disputeMsg:r.disputeMsg||'',disputeKind:r.disputeKind||'duree',unit:r.unit||'h',acts:Array.isArray(r.acts)?r.acts:null,options:Array.isArray(r.options)?r.options:null,boost:r.boost||0,boostEur:r.boostEur||0,people:(r.people!=null?r.people:1),tip:r.tip||0,locationMode:r.locationMode||'',forfaitTotal:(r.forfaitTotal!=null?r.forfaitTotal:null),commPct:(r.commPct!=null?r.commPct:null),molliePaymentId:r.molliePaymentId||'',
             clos:Number(r.chatClos)||0,
             chat:chat,support:{client:supC,pro:supP},supCReadAdmin:r.supCReadAdmin||0,supCReadUser:r.supCReadUser||0,supPReadAdmin:r.supPReadAdmin||0,supPReadUser:r.supPReadUser||0,provider:r.providerName?{nm:r.providerName,ini:inits(r.providerName)}:null,ts:Math.max(lastAt(chat),lastAt(supC),lastAt(supP))});
+          tous[docu.id]=th; if(garder)list.push(th);
         });
         list.sort(function(a,b){return b.ts-a.ts;});
-        S.adminThreads=list;
+        S.adminThreads=list; S.adminFilsTous=tous;
         if(S.persona==='admin'&&!(S.support&&S.mission)&&!S.adminSupervise)render();
       },function(err){console.warn('admin threads',err);});
     }catch(e){console.warn('admin threads',e);}
@@ -21969,8 +21990,8 @@
         render();toast('Signalement marqué traité.');return;}
       else if(act==='support'){S.support=true;S.supportSide=id;render();view.scrollTop=view.scrollHeight;return;}
       else if(act==='msg'){S.admin.view='msg';S.admin.fact=null;S.support=false;S.supportSide=null;S.adminSupervise=false;S.generalSupport=false;S.genUser=null;S.mission=null;render();return;}
-      else if(act==='sup'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;});if(th){S.mission=th;S.supportSide=(parts[2]==='pro'?'pro':'client');S.support=true;S.adminSupervise=false;S.admin.view='msg';markSupportReadAdmin(th,S.supportSide);watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
-      else if(act==='supervise'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;});if(th){S.mission=th;S.adminSupervise=true;S.support=false;S.admin.view='msg';watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
+      else if(act==='sup'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;})||(S.adminFilsTous||{})[id];if(th){S.mission=th;S.supportSide=(parts[2]==='pro'?'pro':'client');S.support=true;S.adminSupervise=false;S.admin.view='msg';markSupportReadAdmin(th,S.supportSide);watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
+      else if(act==='supervise'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;})||(S.adminFilsTous||{})[id];if(th){S.mission=th;S.adminSupervise=true;S.support=false;S.admin.view='msg';watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
       else if(act==='gensup'){const u=(S.adminGeneral||[]).find(function(x){return x.uid===id;});if(u){S.genUser=u;S.generalSupport=true;S.support=false;S.adminSupervise=false;S.admin.view='msg';markGenSupportReadAdmin();render();view.scrollTop=view.scrollHeight;}return;}
       else if(act==='gensuparch'){const u=(S.adminGeneralArchive||[]).find(function(x){return x.uid===id;});
         /* On réutilise l'écran des conversations : même forme, même rendu. `parti` retire
