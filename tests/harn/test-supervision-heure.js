@@ -50,6 +50,28 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(JSON.stringify(D.fr.seps) === JSON.stringify(['Hier', 'Aujourd’hui']), 'un repère par jour, pas un par message (' + D.fr.seps.join(' | ') + ')');
   ok(JSON.stringify(D.fr.h) === JSON.stringify(['18:42', '07:03', '07:04']), 'l’heure sous chaque message daté, rien sous l’ancien (' + D.fr.h.join(' | ') + ')');
   ok(JSON.stringify(D.en) === JSON.stringify(['Yesterday', 'Today']), 'traduit en anglais (' + D.en.join(' | ') + ')');
+  console.log('E — le fil de support, côté console et côté utilisateur');
+  const E = await p.evaluate(() => {
+    const S = window.__S; S.lang = 'fr'; S.chat = false;
+    const n = new Date(); const at = (dj, h, mi) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - dj, h, mi).getTime();
+    const m = { id: 'r1', reqId: 'r1', svc: 'menage', svcName: 'Ménage', clientName: 'Guillaume', provider: { nm: 'Lydie Antoine' }, status: 'working', when: 'mer. 23 déc.', slot: '14:30',
+      support: { client: [{ from: 'admin', text: 'Bonjour Guillaume', at: at(0, 13, 5) }], pro: [] } };
+    const lire = () => { const v = document.getElementById('view');
+      return { h: [...v.querySelectorAll('[data-bub-h]')].map((x) => x.textContent), j: [...v.querySelectorAll('[data-chat-jour]')].map((x) => x.textContent),
+        etat: (v.querySelector('[data-sup-etat]') || {}).textContent || '' }; };
+    S.persona = 'admin'; S.admin = { view: 'msg' }; S.account = { name: 'Admin', email: 'contact@ti-services.fr', uid: 'adm', role: 'admin' };
+    S.adminSupervise = false; S.generalSupport = false; S.support = true; S.supportSide = 'client'; S.mission = m; window.__render();
+    const console_ = lire();
+    S.persona = 'client'; S.account = { uid: 'c1', name: 'Guillaume Martin', email: 'g@exemple.fr', role: 'client' }; S.support = true; window.__render();
+    const client = lire();
+    S.support = false; S.persona = 'admin'; S.admin = { view: 'home' }; S.account = { name: 'Admin', email: 'contact@ti-services.fr', uid: 'adm', role: 'admin' }; window.__render();
+    const tableau = lire();
+    S.mission = null;
+    return { console_, client, tableau };
+  });
+  ok(JSON.stringify(E.console_.h) === '["13:05"]' && E.console_.j[0] === 'Aujourd’hui', 'console : « Aujourd’hui » et 13:05 sur le message (' + JSON.stringify(E.console_) + ')');
+  ok(JSON.stringify(E.client.h) === '["13:05"]', 'côté client : la même heure (' + JSON.stringify(E.client.h) + ')');
+  ok(E.tableau.etat === 'En attente de sa réponse', 'tableau de bord : notre message en dernier se lit « En attente de sa réponse », plus « Répondu » (' + E.tableau.etat + ')');
   ok(!errs.length, 'aucune erreur JS' + (errs.length ? ' : ' + errs[0] : ''));
   await b.close();
   console.log(f ? f + ' ÉCHEC(S)' : 'TOUT EST VERT');
