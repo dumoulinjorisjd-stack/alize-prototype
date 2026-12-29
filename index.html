@@ -12155,7 +12155,7 @@
   }
   // Barre permanente de l'espace admin : retour à la console de gestion à tout moment.
   function adminNavbar(){
-    const inMsg=(S.admin.view==='msg'||(S.support&&S.mission)||S.adminSupervise);
+    const inMsg=(S.admin.view==='msg'||(S.support&&S.mission)||(S.generalSupport&&S.genUser)||S.adminSupervise);
     const onHome=(S.admin.view==='home'&&!inMsg);
     const exitIco='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
     const pend=adminNewCount();const sup=(typeof adminSupportPending==='function')?adminSupportPending():0;
@@ -14782,6 +14782,7 @@
           </div>
           ${contactRow(ct)}
           <button class="btn ghost sm" data-adm="art-msg:${a.id}" style="margin-top:10px;width:100%">${I.chat} Message interne (messagerie Ti-Services)</button>
+          <button class="btn ghost sm" data-adm="pers:${esc(a.uid||a.id)}" style="margin-top:8px;width:100%">${I.folder} Toutes ses conversations</button>
         </div>`;})()}
         ${carteStatutArtisan(a)}
         ${carteFideliteArtisan(a)}
@@ -14849,7 +14850,8 @@
       <div class="card" style="padding:16px;margin-top:12px"><span class="eyebrow" style="color:var(--muted)">Adresses enregistrées${(cc.addresses&&cc.addresses.length)?' ('+cc.addresses.length+')':''}</span>
         ${addrs||`<p class="mini" style="margin-top:8px;color:var(--muted)">Aucune adresse enregistrée pour l'instant.</p>`}</div>
       <div class="card" style="padding:16px;margin-top:12px"><span class="eyebrow" style="color:var(--muted)">Contacter</span>
-        <div class="mini" style="margin-top:6px;color:var(--muted)">${esc(cc.email||'e-mail inconnu')}${cc.phone?' · '+esc(cc.phone):''}</div>${contactRow(cc)}</div>
+        <div class="mini" style="margin-top:6px;color:var(--muted)">${esc(cc.email||'e-mail inconnu')}${cc.phone?' · '+esc(cc.phone):''}</div>${contactRow(cc)}
+        <button class="btn ghost sm" data-adm="pers:${esc(cc.uid||cc.id)}" style="margin-top:10px;width:100%">${I.folder} Toutes ses conversations</button></div>
       ${cc.status==='attente'?`<div class="row" style="gap:8px;margin-top:14px"><button class="btn good" data-adm="valid-cli:${cc.id}">Valider le client</button></div>`:''}
       ${cc.real?`<div class="card" style="padding:16px;margin-top:12px"><span class="eyebrow" style="color:var(--muted)">Erreur d'inscription</span>
         ${cc.proSuggestAnswer==='yes'?`<p class="mini" style="margin-top:8px;color:var(--good);font-weight:700">${I.check} A accepté de devenir prestataire${cc.proSuggestAnsweredAt?' le '+dt(cc.proSuggestAnsweredAt):''}, sa fiche est passée côté prestataires.</p>`
@@ -15491,7 +15493,90 @@
   // s'efface dès que l'admin ouvre le fil. Un fil est non lu si le dernier message de
   // l'utilisateur est plus récent que le marqueur de lecture admin de ce fil.
   function adminSupportPending(){const m=(S.adminThreads||[]).reduce(function(n,t){[['client','supCReadAdmin'],['pro','supPReadAdmin']].forEach(function(pr){const th=t.support[pr[0]];const last=th&&th[th.length-1];if(last&&last.from!=='admin'&&(last.at||0)>(t[pr[1]]||0))n++;});return n;},0);const g=(S.adminGeneral||[]).reduce(function(n,u){const last=u.support[u.support.length-1];return n+((last&&last.from!=='admin'&&(last.at||0)>(u.supReadAdmin||0))?1:0);},0);const disp=(S.adminThreads||[]).filter(function(t){return t.status==='disputed';}).length;return m+g+disp;}
+  /* LA MESSAGERIE PAR PERSONNE (éditeur, 29/12/2026 : « quand je clique sur un
+     prestataire ou un client, que je vois toutes les conversations avec lui, sinon je
+     dois retrouver chaque mission pour laquelle je lui ai envoyé un message ; il faut un
+     fil de discussion avec des sous-dossiers »). UNE PERSONNE = son support général et
+     un sous-dossier par commande où elle a écrit ou reçu un message. On ne recopie
+     rien : chaque sous-dossier ouvre le fil qui existe déjà (mêmes données, même écran). */
+  function dernierAt(arr){let m=0;(arr||[]).forEach(function(x){const a=Number(x&&x.at)||0;if(a>m)m=a;});return m;}
+  function personnesDeLaMessagerie(){
+    const P={};
+    const pers=function(uid,nom,role){
+      if(!uid)return null;
+      if(!P[uid])P[uid]={uid:uid,nom:'',role:role,gen:null,dossiers:[],ts:0,pend:0,ouverts:0};
+      const x=P[uid];if(!x.nom&&nom)x.nom=nom;if(role==='artisan')x.role='artisan';return x;
+    };
+    const fils=S.adminFilsTous?Object.keys(S.adminFilsTous).map(function(k){return S.adminFilsTous[k];}):(S.adminThreads||[]);
+    fils.forEach(function(t){
+      if(!t)return;const sup=t.support||{client:[],pro:[]},chat=t.chat||[];
+      const clos=conversationClassee(t.clos,t.ts);
+      [['client',t.clientUid,t.clientName,sup.client||[]],['pro',t.providerUid,t.providerName,sup.pro||[]]].forEach(function(c){
+        const cote=c[0],uid=c[1],arr=c[3];
+        if(!uid||(!arr.length&&!chat.length))return;
+        const x=pers(uid,c[2],cote==='pro'?'artisan':'client');
+        const pend=!clos&&arr.length&&arr[arr.length-1].from!=='admin';
+        const ts=Math.max(dernierAt(arr),dernierAt(chat));
+        x.dossiers.push({t:t,cote:cote,support:arr,chat:chat,pend:!!pend,clos:clos,ts:ts});
+        if(pend)x.pend++;if(!clos)x.ouverts++;if(ts>x.ts)x.ts=ts;
+      });
+    });
+    (S.adminGeneral||[]).forEach(function(u){
+      if(!u||!u.uid)return;const arr=u.support||[];if(!arr.length)return;
+      const x=pers(u.uid,u.name,u.role==='artisan'?'artisan':'client');
+      const clos=conversationClassee(u.clos,u.ts),pend=!clos&&arr[arr.length-1].from!=='admin';
+      x.gen={u:u,pend:!!pend,clos:clos,ts:dernierAt(arr)};
+      if(pend)x.pend++;if(!clos)x.ouverts++;if(x.gen.ts>x.ts)x.ts=x.gen.ts;
+    });
+    const tri=function(a,b){return (b.pend?1:0)-(a.pend?1:0)||b.ts-a.ts;};
+    return Object.keys(P).map(function(k){const x=P[k];x.dossiers.sort(tri);return x;}).sort(tri);
+  }
+  function lignePersonneMsg(x){
+    const nb=x.dossiers.length+(x.gen?1:0);
+    const tous=[].concat(x.gen?[x.gen.u.support||[]]:[],x.dossiers.map(function(d){return d.support.concat(d.chat);}));
+    let last=null;tous.forEach(function(arr){arr.forEach(function(m){if(!last||(Number(m.at)||0)>(Number(last.at)||0))last=m;});});
+    return `<button class="card" data-adm="pers:${esc(x.uid)}" data-pers="${esc(x.uid)}" style="width:100%;padding:13px;margin-top:9px;text-align:left;display:block;${x.pend?'border-left:4px solid var(--coral)':''}">
+      <div class="row between" style="gap:8px"><b style="font-size:14px;flex:1;min-width:0">${esc(x.nom||'Sans nom')}</b><span class="row" style="gap:6px;flex:none">${x.pend?'<span class="chip coral">À répondre</span>':''}<span class="chip grey">${x.role==='artisan'?'Prestataire':'Client'}</span></span></div>
+      <div class="mini" style="margin-top:3px;color:var(--muted)">${nb} conversation${nb>1?'s':''}${last&&last.at?' · '+esc(dateHeureFr(last.at)):''}</div>
+      ${last?`<div class="mini" style="margin-top:4px;color:var(--ink-soft)">«&nbsp;${esc(String(last.text||'').slice(0,70))}&nbsp;»</div>`:''}
+    </button>`;
+  }
+  function adminPersonneMsg(uid){
+    const x=personnesDeLaMessagerie().find(function(y){return y.uid===uid;});
+    const cli=(S.adminClients||[]).find(function(c){return (c.uid||c.id)===uid;});
+    const art=(S.adminArtisans||[]).find(function(a){return (a.uid||a.id)===uid;});
+    const nom=(x&&x.nom)||(cli&&cli.name)||(art&&art.name)||'Sans nom';
+    const role=(x&&x.role)||(art?'artisan':'client');
+    const fiche=art?`art:${esc(art.id)}`:(cli?`cli:${esc(cli.id)}`:'');
+    const bout=function(lbl,act,n,pend){return `<button class="btn ghost sm" data-adm="${act}" style="justify-content:space-between">${lbl}${n?`<span class="chip ${pend?'coral':'grey'}">${n}</span>`:''}</button>`;};
+    const g=x&&x.gen;
+    const gen=`<div class="card" data-dossier="gen" style="padding:14px;margin-top:10px;${g&&g.pend?'border-left:4px solid var(--coral)':''}">
+      <div class="row between" style="gap:8px"><b style="font-size:14px">${I.support} Support général</b>${g&&g.clos?'<span class="chip grey">Classée</span>':(g&&g.pend?'<span class="chip coral">À répondre</span>':'')}</div>
+      <div class="mini" style="margin-top:3px;color:var(--muted)">Hors commande${g&&g.ts?' · dernier message '+esc(dateHeureFr(g.ts)):''}</div>
+      <div class="stack" style="gap:7px;margin-top:11px">${bout(g?`${I.chat} Ouvrir`:`${I.chat} Écrire`,'pers-gen:'+esc(uid),g?String((g.u.support||[]).length):'',g&&g.pend)}</div>
+    </div>`;
+    const dossiers=((x&&x.dossiers)||[]).map(function(d){
+      const t=d.t,sm=missionStatusMeta(t.status);
+      const autre=d.cote==='client'?(t.providerName||''):(t.clientName||'');
+      const acts=[bout(`${I.support} Support · ${esc(nom)}`,'sup:'+t.reqId+':'+d.cote,d.support.length?String(d.support.length):'',d.pend)];
+      if(d.chat.length)acts.push(bout(`${I.eye} Sa discussion avec ${esc(autre||(d.cote==='client'?'le prestataire':'le client'))}`,'supervise:'+t.reqId,String(d.chat.length),false));
+      return `<div class="card" data-dossier="${esc(t.reqId)}" style="padding:14px;margin-top:10px;${d.pend?'border-left:4px solid var(--coral)':''}${d.clos?';opacity:.8':''}">
+        <div class="row between" style="gap:8px"><b style="font-size:14px;flex:1;min-width:0">${I.folder} ${esc(t.svcName||'Prestation')}</b><span class="row" style="gap:6px;flex:none">${d.clos?'<span class="chip grey">Classée</span>':(d.pend?'<span class="chip coral">À répondre</span>':'')}<span class="chip ${sm.c}">${sm.l}</span></span></div>
+        <div class="mini" style="margin-top:3px;color:var(--muted)">${esc(quandTxt(t))}${autre?' · '+(d.cote==='client'?'avec ':'chez ')+esc(autre):''}${d.ts?' · dernier message '+esc(dateHeureFr(d.ts)):''}</div>
+        <div class="stack" style="gap:7px;margin-top:11px">${acts.join('')}</div>
+      </div>`;
+    }).join('');
+    return `<div class="pad"><button class="reset" data-adm="msg-liste" style="margin:8px 0 2px">← Messagerie</button>
+      <div class="row between" style="gap:10px;align-items:center;margin-top:4px"><div style="min-width:0"><span class="eyebrow">${I.chat} Toutes ses conversations</span><div class="h-hello" data-pers-nom>${esc(nom)}</div></div>
+        <span class="chip grey" style="flex:none">${role==='artisan'?'Prestataire':'Client'}</span></div>
+      ${fiche?`<button class="btn ghost sm" data-adm="${fiche}" style="margin-top:10px">${I.users||I.user||''} Voir sa fiche</button>`:''}
+      ${gen}
+      ${dossiers?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.folder} Par commande</span>${dossiers}`
+        :`<p class="mini" style="margin-top:14px;color:var(--muted)">Aucun message sur ses commandes pour l’instant. Pour lui écrire à propos d’une commande, ouvrez-la dans la console.</p>`}
+      <div style="height:8px"></div></div>`;
+  }
   function adminMessagerie(){
+    if(S.adminPersonne)return adminPersonneMsg(S.adminPersonne);
     const threadsTout=S.adminThreads||[];
     const threads=threadsTout.filter(function(t){return !conversationClassee(t.clos,t.ts);});
     const threadsClos=threadsTout.filter(function(t){return conversationClassee(t.clos,t.ts);});
@@ -15547,13 +15632,19 @@
           <div class="mini" style="margin-top:4px;color:var(--muted)">«&nbsp;${esc(String(last.text||'').slice(0,70))}&nbsp;»</div>
         </button></div>`;}).join('');
     const nClos=genClos.length+threadsClos.length;
+    const parPresta=(S.admin.msgMode==='presta');
+    /* Par personne : seules celles qui ont une conversation EN COURS ; les classées restent
+       dans leur bloc, plus bas, comme avant. */
+    const personnes=personnesDeLaMessagerie().filter(function(x){return x.ouverts>0;});
     const nothing=!threadsTout.length&&!genTout.length&&!arch.length;
     return `<div class="pad"><div style="height:12px"></div>
       <span class="eyebrow">${I.chat} Messagerie</span><div class="h-hello">Conversations</div>
       <p class="sub" style="margin-top:4px">Répondez au support (général et par prestation) des clients et artisans, et supervisez les échanges client↔artisan.</p>
       ${(typeof Notification!=='undefined'&&Notification.permission!=='granted')?`<button class="banner teal" data-act="admin-notif" style="margin-top:12px;width:100%;text-align:left;cursor:pointer">${I.bell}<span>Activez les notifications pour être alerté à chaque message support.</span></button>`:''}
-      ${(gen.length||arch.length)?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Support général</span>${genRows}${archRows}`:''}
-      ${threads.length?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.wallet} Par prestation</span>${rows}`:''}
+      ${nothing?'':`<div class="row" style="gap:8px;margin-top:14px"><button class="seg${parPresta?'':' on'}" data-adm="msg-mode:personne" aria-pressed="${parPresta?'false':'true'}" style="flex:none;padding:8px 13px;font-size:13px">Par personne</button><button class="seg${parPresta?' on':''}" data-adm="msg-mode:presta" aria-pressed="${parPresta?'true':'false'}" style="flex:none;padding:8px 13px;font-size:13px">Par commande</button></div>`}
+      ${!parPresta&&personnes.length?`<div style="height:6px"></div>${personnes.map(lignePersonneMsg).join('')}${archRows?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Comptes supprimés</span>${archRows}`:''}`:''}
+      ${parPresta&&(gen.length||arch.length)?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Support général</span>${genRows}${archRows}`:''}
+      ${parPresta&&threads.length?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.wallet} Par prestation</span>${rows}`:''}
       ${nClos?`<div style="height:16px"></div>${foldCard('a-msg-clos',I.folder,'Conversations classées',
         nClos+' conversation'+(nClos>1?'s':'')+' rangé'+(nClos>1?'es':'e')+', rien n’est effacé',
         `<p class="mini" style="margin:0 0 6px;color:var(--muted);line-height:1.5">Elles sont sorties de la liste du dessus, pas de l’application : les messages sont intacts et un bouton les remet en cours. <b>Une conversation ne se détruit pas</b>, c’est une pièce en cas de litige.</p>`
@@ -21992,7 +22083,11 @@
           {statut:'traite',traiteAt:FB.f.serverTimestamp()},{merge:true}); }catch(e){console.warn('report done',e);}
         render();toast('Signalement marqué traité.');return;}
       else if(act==='support'){S.support=true;S.supportSide=id;render();view.scrollTop=view.scrollHeight;return;}
-      else if(act==='msg'){S.admin.view='msg';S.admin.fact=null;S.support=false;S.supportSide=null;S.adminSupervise=false;S.generalSupport=false;S.genUser=null;S.mission=null;render();return;}
+      else if(act==='msg-liste'){S.adminPersonne=null;S.admin.view='msg';render();view.scrollTop=0;return;}
+      else if(act==='msg-mode'){S.admin.msgMode=(id==='presta'?'presta':'personne');S.adminPersonne=null;render();return;}
+      else if(act==='pers'){S.adminPersonne=id;S.admin.view='msg';S.admin.fact=null;S.support=false;S.supportSide=null;S.adminSupervise=false;S.generalSupport=false;S.genUser=null;S.mission=null;render();view.scrollTop=0;return;}
+      else if(act==='pers-gen'){const ex=(S.adminGeneral||[]).find(function(x){return x.uid===id;});const x=personnesDeLaMessagerie().find(function(y){return y.uid===id;});const art=(S.adminArtisans||[]).find(function(a){return (a.uid||a.id)===id;});const cli=(S.adminClients||[]).find(function(c){return (c.uid||c.id)===id;});S.adminPersonne=id;S.genUser=ex||{uid:id,name:(x&&x.nom)||(art&&art.name)||(cli&&cli.name)||'Sans nom',role:(art||(x&&x.role==='artisan'))?'artisan':'client',support:[],supReadUser:0,supReadAdmin:0};S.generalSupport=true;S.support=false;S.supportSide=null;S.adminSupervise=false;S.admin.view='msg';S.mission=null;markGenSupportReadAdmin();render();view.scrollTop=view.scrollHeight;return;}
+      else if(act==='msg'){if(!(S.support||S.adminSupervise||S.generalSupport))S.adminPersonne=null;S.admin.view='msg';S.admin.fact=null;S.support=false;S.supportSide=null;S.adminSupervise=false;S.generalSupport=false;S.genUser=null;S.mission=null;render();return;}
       else if(act==='sup'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;})||(S.adminFilsTous||{})[id];if(th){S.mission=th;S.supportSide=(parts[2]==='pro'?'pro':'client');S.support=true;S.adminSupervise=false;S.admin.view='msg';markSupportReadAdmin(th,S.supportSide);watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
       else if(act==='supervise'){const th=(S.adminThreads||[]).find(function(x){return x.reqId===id;})||(S.adminFilsTous||{})[id];if(th){S.mission=th;S.adminSupervise=true;S.support=false;S.admin.view='msg';watchRequest(th.reqId);render();view.scrollTop=view.scrollHeight;}return;}
       else if(act==='gensup'){const u=(S.adminGeneral||[]).find(function(x){return x.uid===id;});if(u){S.genUser=u;S.generalSupport=true;S.support=false;S.adminSupervise=false;S.admin.view='msg';markGenSupportReadAdmin();render();view.scrollTop=view.scrollHeight;}return;}
@@ -22344,7 +22439,7 @@
       else if(act==='fact-mandat'){S.admin.view='fact';S.admin.fact={art:id,mode:'mandat'};render();view.scrollTop=0;return;}
       else if(act==='fact-doc'){S.admin.view='fact';S.admin.fact={art:id,mode:'doc',inv:parts[2]};render();view.scrollTop=0;return;}
       else if(act==='fact-back'){S.admin.fact=null;render();view.scrollTop=0;return;}
-      else if(act==='home'){S.admin.view='home';S.admin.sel=null;S.admin.fact=null;}
+      else if(act==='home'){S.admin.view='home';S.admin.sel=null;S.admin.fact=null;S.support=false;S.supportSide=null;S.adminSupervise=false;S.generalSupport=false;S.genUser=null;S.mission=null;}
       else if(act==='art'){S.admin.view='art';S.admin.sel=id;try{const a=(S.adminArtisans||[]).find(function(x){return x.id===id;});admSeenSet('art:'+id,a?admArtSig(a):'');}catch(_){}}
       // Ouvre la messagerie interne Ti-Services avec ce prestataire (même s'il n'a pas
       // encore de conversation). L'admin peut ainsi l'écrire directement depuis sa fiche.
