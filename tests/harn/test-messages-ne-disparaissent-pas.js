@@ -124,7 +124,7 @@ ok(id.nom === 'Aurélie B.' && id.role === 'artisan',
     const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none';
     const br = document.querySelector('aside.brief'); if (br) br.style.display = 'none';
     S.lang = 'fr'; S.onboarded = true; S.guest = false; S.demoMode = false;
-    S.persona = 'admin'; S.admin = { view: 'msg' };
+    S.persona = 'admin'; S.admin = { view: 'msg', msgMode: 'presta' }; // la liste par prestation, où ce test est né ; la vue par personne a sa propre épreuve (test-messagerie-par-personne)
     S._fold = deplie ? { 'a-msg-clos': 1 } : {};
     S.account = { name: 'CCS', email: 'ccs.dumoulin@gmail.com', uid: 'adm', role: 'admin' };
     S.support = false; S.supportSide = null; S.adminSupervise = false;

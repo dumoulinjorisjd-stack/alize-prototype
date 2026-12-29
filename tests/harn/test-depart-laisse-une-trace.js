@@ -13,7 +13,7 @@
    ON JOURNALISE PUIS ON EFFACE, et c'est le serveur qui fait les deux. */
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright-core');
-const RACINE = '/home/user/alize-work';
+const RACINE = process.env.RACINE || require('path').resolve(__dirname, '..', '..');
 const SRV = fs.readFileSync(path.join(RACINE, 'functions', 'index.js'), 'utf8');
 const APP = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
 const o = { headless: true }; if (fs.existsSync('/opt/pw-browsers/chromium')) o.executablePath = '/opt/pw-browsers/chromium';
@@ -161,6 +161,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
         { from: 'admin', text: 'Mollie prend bien en charge Saint-Barthélemy', at: 2 }],
       nTotal: 2, tronque: false, archiveLe: Date.now(), parti: true }];
     S.adminGeneral = []; S.adminThreads = []; S.admin = { view: 'msg' }; S.genUser = null;
+    S.adminClisLoaded = true; S.adminUidsVivants = {}; // la liste n'affirme un départ qu'une fois les fiches lues (archivesAMontrer)
     S.generalSupport = false; S.persona = 'admin';
     window.__render();
     const v = document.getElementById('view');
@@ -172,7 +173,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
       ouvert: (w.textContent || '').replace(/\s+/g, ' '),
       repondre: w.querySelectorAll('#gsupInput').length };
   });
-  ok(/Support général/.test(archive.liste) && /Une prestataire/.test(archive.liste) && /Compte supprimé/.test(archive.liste),
+  ok(/Comptes supprimés|Support général/.test(archive.liste) && /Une prestataire/.test(archive.liste) && /Compte supprimé/.test(archive.liste),
     'elle paraît dans la messagerie, au même endroit qu’on la cherche, et marquée');
   ok(archive.bouton && /Mollie ne prend pas en charge/.test(archive.ouvert) && /prend bien en charge/.test(archive.ouvert),
     'elle s’ouvre, et les DEUX côtés de l’échange sont là');

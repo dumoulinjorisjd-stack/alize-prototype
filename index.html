@@ -15685,11 +15685,17 @@
     const role=(x&&x.role)||(art?'artisan':'client');
     const fiche=art?`art:${esc(art.id)}`:(cli?`cli:${esc(cli.id)}`:'');
     const bout=function(lbl,act,n,pend){return `<button class="btn ghost sm" data-adm="${act}" style="justify-content:space-between">${lbl}${n?`<span class="chip ${pend?'coral':'grey'}">${n}</span>`:''}</button>`;};
+    /* CLASSER DEPUIS LA FICHE D'UNE PERSONNE : même geste et même confirmation en deux
+       touches que dans la vue par prestation ; seule la clé désigne la conversation. */
+    const classer=function(cle,clos){
+      const arm=(S._msgDelArm===cle);
+      return `<button class="reset" data-adm="${clos?'remsg':'delmsg'}:${esc(cle)}" data-classer="${esc(cle)}" style="font-size:13px;font-weight:600;color:${arm?'var(--coral-deep)':'var(--muted)'};text-decoration:underline;text-underline-offset:3px;padding:6px 0 0;align-self:flex-start">${clos?'Remettre en cours':(arm?'Toucher encore pour classer':'Classer')}</button>`;
+    };
     const g=x&&x.gen;
     const gen=`<div class="card" data-dossier="gen" style="padding:14px;margin-top:10px;${g&&g.pend?'border-left:4px solid var(--coral)':''}">
       <div class="row between" style="gap:8px"><b style="font-size:14px">${I.support} Support général</b>${g&&g.clos?'<span class="chip grey">Classée</span>':(g&&g.pend?'<span class="chip coral">À répondre</span>':'')}</div>
       <div class="mini" style="margin-top:3px;color:var(--muted)">Hors commande${g&&g.ts?' · dernier message '+esc(dateHeureFr(g.ts)):''}</div>
-      <div class="stack" style="gap:7px;margin-top:11px">${bout(g?`${I.chat} Ouvrir`:`${I.chat} Écrire`,'pers-gen:'+esc(uid),g?String((g.u.support||[]).length):'',g&&g.pend)}</div>
+      <div class="stack" style="gap:7px;margin-top:11px">${bout(g?`${I.chat} Ouvrir`:`${I.chat} Écrire`,'pers-gen:'+esc(uid),g?String((g.u.support||[]).length):'',g&&g.pend)}${g?classer('gen:'+uid,!!g.clos):''}</div>
     </div>`;
     const dossiers=((x&&x.dossiers)||[]).map(function(d){
       const t=d.t,sm=missionStatusMeta(t.status);
@@ -15699,7 +15705,7 @@
       return `<div class="card" data-dossier="${esc(t.reqId)}" style="padding:14px;margin-top:10px;${d.pend?'border-left:4px solid var(--coral)':''}${d.clos?';opacity:.8':''}">
         <div class="row between" style="gap:8px"><b style="font-size:14px;flex:1;min-width:0">${I.folder} ${esc(t.svcName||'Prestation')}</b><span class="row" style="gap:6px;flex:none">${d.clos?'<span class="chip grey">Classée</span>':(d.pend?'<span class="chip coral">À répondre</span>':'')}<span class="chip ${sm.c}">${sm.l}</span></span></div>
         <div class="mini" style="margin-top:3px;color:var(--muted)">${esc(quandTxt(t))}${autre?' · '+(d.cote==='client'?'avec ':'chez ')+esc(autre):''}${d.ts?' · dernier message '+esc(dateHeureFr(d.ts)):''}</div>
-        <div class="stack" style="gap:7px;margin-top:11px">${acts.join('')}</div>
+        <div class="stack" style="gap:7px;margin-top:11px">${acts.join('')}${classer('thread:'+t.reqId,!!d.clos)}</div>
       </div>`;
     }).join('');
     return `<div class="pad"><button class="reset" data-adm="msg-liste" style="margin:8px 0 2px">← Messagerie</button>
@@ -15778,7 +15784,8 @@
       <p class="sub" style="margin-top:4px">Répondez au support (général et par prestation) des clients et artisans, et supervisez les échanges client↔artisan.</p>
       ${(typeof Notification!=='undefined'&&Notification.permission!=='granted')?`<button class="banner teal" data-act="admin-notif" style="margin-top:12px;width:100%;text-align:left;cursor:pointer">${I.bell}<span>Activez les notifications pour être alerté à chaque message support.</span></button>`:''}
       ${nothing?'':`<div class="row" style="gap:8px;margin-top:14px"><button class="seg${parPresta?'':' on'}" data-adm="msg-mode:personne" aria-pressed="${parPresta?'false':'true'}" style="flex:none;padding:8px 13px;font-size:13px">Par personne</button><button class="seg${parPresta?' on':''}" data-adm="msg-mode:presta" aria-pressed="${parPresta?'true':'false'}" style="flex:none;padding:8px 13px;font-size:13px">Par commande</button></div>`}
-      ${!parPresta&&personnes.length?`<div style="height:6px"></div>${personnes.map(lignePersonneMsg).join('')}${archRows?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Comptes supprimés</span>${archRows}`:''}`:''}
+      ${!parPresta&&personnes.length?`<div style="height:6px"></div>${personnes.map(lignePersonneMsg).join('')}`:''}
+      ${!parPresta&&archRows?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Comptes supprimés</span>${archRows}`:''}
       ${parPresta&&(gen.length||arch.length)?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.support} Support général</span>${genRows}${archRows}`:''}
       ${parPresta&&threads.length?`<div style="height:14px"></div><span class="eyebrow" style="color:var(--muted)">${I.wallet} Par prestation</span>${rows}`:''}
       ${nClos?`<div style="height:16px"></div>${foldCard('a-msg-clos',I.folder,'Conversations classées',

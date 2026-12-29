@@ -28,7 +28,7 @@ const db = { collection: (c) => Object.assign(requete(c, []), { doc: (id) => ref
 const FieldValue = { arrayUnion: (...vals) => ({ [MARK]: 'union', vals }), increment: (n) => ({ [MARK]: 'inc', n }), delete: () => ({ [MARK]: 'del' }), serverTimestamp: () => ({ [MARK]: 'ts' }) };
 class HttpsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const fauxModules = {
-  'firebase-functions/v2/firestore': { onDocumentCreated: () => () => {}, onDocumentUpdated: () => () => {}, onDocumentWritten: () => () => {}, onDocumentDeleted: () => () => {} },
+  'firebase-functions/v2/firestore': { onDocumentCreated: () => () => {}, onDocumentUpdated: () => () => {}, onDocumentWritten: () => () => {}, onDocumentDeleted: () => () => {}, onDocumentUpdatedWithAuthContext: () => () => {} },
   'firebase-functions/v2/https': { onRequest: () => () => {}, onCall: (a, b) => (typeof a === 'function' ? a : b), HttpsError },
   'firebase-functions/v2/scheduler': { onSchedule: (o, fn) => (typeof o === 'function' ? o : fn) },
   'firebase-functions/v2': { setGlobalOptions: () => {} },
