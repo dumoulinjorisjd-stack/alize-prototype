@@ -6492,10 +6492,37 @@
   function dirigeeVers(r){
     if(!r||r.status!=='pending'||!r.directed||!r.prefereUid)return '';
     return r.prefere||'la prestataire choisie';}
+  /* LE NUMÉRO DE COMMANDE : même alphabet que functions/numero-commande.js. */
+  const NUM_CMD_ALPHA='ACDEFGHJKMNPQRTUVWXY34679';
+  function numeroCommandeValide(n){return new RegExp('^TS-['+NUM_CMD_ALPHA+']{3}-['+NUM_CMD_ALPHA+']{4}$').test(String(n||''));}
+  function cleNumeroCommande(q){return String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^TS/,'');}
+  let cmdLigneConsole=null;
+  /* RETROUVER UNE COMMANDE (29/12/2026) : le numéro qu'un client cite en litige, le numéro
+     de la facture qu'il a reçue, ou un nom. Les résultats sont les cartes de commande de la
+     console, avec tous leurs gestes : on ne fabrique pas une seconde fiche. */
+  function cmdSearchResultsHtml(){
+    const q=String(S.admin.cmdQ||'').trim();
+    /* LES COMMANDES D'AVANT LE NUMÉRO : on les compte et on offre le geste ; rien ne se numérote tout seul côté console. */
+    const sansNo=(S.adminReqs||[]).filter(function(r){return !r.orderNo;}).length;
+    const rattrape=sansNo?`<div class="row between" data-sans-numero="${sansNo}" style="gap:8px;margin-top:8px;align-items:center"><span class="mini" style="color:var(--muted)">${sansNo} commande${sansNo>1?'s':''} sans numéro</span><button class="btn ghost sm" data-adm="cmd-numeroter" style="width:auto;padding:7px 11px" ${S._numBusy?'disabled':''}>${S._numBusy?'Numérotation…':'Les numéroter'}</button></div>`:'';
+    if(q.length<3)return rattrape+`<p class="mini" style="margin:8px 0 0;color:var(--muted)">Tapez au moins 3 caractères.</p>`;
+    const cle=cleNumeroCommande(q),bas=q.toLowerCase();
+    const factParReq={};(S.adminLedger||[]).forEach(function(e){if(e&&e.reqId&&e.invNo)factParReq[e.reqId]=String(e.invNo);});
+    const trouve=(S.adminReqs||[]).filter(function(r){
+      if(r.orderNo&&cle.length>=3&&cleNumeroCommande(r.orderNo).indexOf(cle)>=0)return true;
+      const inv=factParReq[r.id]||'';if(inv&&inv.toLowerCase().indexOf(bas)>=0)return true;
+      return (String(r.client||'')+' '+String(r.provider||'')).toLowerCase().indexOf(bas)>=0;
+    }).sort(function(a,b){return (b.at||0)-(a.at||0);}).slice(0,12);
+    if(!trouve.length)return rattrape+`<p class="mini" style="margin:8px 0 0;color:var(--muted)">Aucune commande ne correspond.</p>`;
+    return rattrape+`<p class="mini" style="margin:8px 0 0;color:var(--muted)">${trouve.length} commande${trouve.length>1?'s':''}${trouve.length===12?' (les 12 plus récentes)':''}</p>`
+      +trouve.map(function(r){return cmdLigneConsole?cmdLigneConsole(r,false):'';}).join('');
+  }
   function reqPourConsole(id,r0){
     r0=r0||{};
     const txt=function(v,n){return String(v==null?'':v).slice(0,n||60);};
     return {id:String(id||''),status:String(r0.status||'inconnu'),uid:String(r0.clientUid||''),
+      /* LE NUMÉRO DE COMMANDE (29/12/2026), tiré au sort par le serveur. Une liste fermée : ce qui n'a pas sa forme ne s'affiche pas. */
+      orderNo:numeroCommandeValide(r0.orderNo)?String(r0.orderNo):'',
       at:(reqCreatedMs(r0)||0),
       svc:txt(r0.service,40),svcName:txt(r0.serviceName,60),
       when:txt(r0.when,40),slot:txt(r0.slot,10),zone:txt(r0.zone,40),
@@ -13372,7 +13399,7 @@
       if(th&&th.chat&&th.chat.length)b.push(`<button class="btn ghost sm" data-adm="supervise:${esc(r.id)}" data-ecrire="discussion" style="width:auto;padding:7px 11px">${I.chat} Leur discussion${nb(th.chat)}</button>`);
       return `<div class="row" data-cmd-messages style="gap:7px;flex-wrap:wrap;margin-top:9px">${b.join('')}</div>`;
     };
-    const cmdLigne=function(r,sansMetier){
+    const cmdLigne=cmdLigneConsole=function(r,sansMetier){
       const L=(BK_CONNUS.indexOf(r.status)>=0)?bkStatus(r.status)
         :(FIN_LIB[r.status]||REQ_LIB[r.status]||['grey',r.status,'']);
       const vif=(r.status==='pending'||r.status==='working'||r.status==='done_pro');
@@ -13412,6 +13439,7 @@
         <div class="mini" style="margin-top:3px">${sansMetier?(r.provider?esc(r.provider):(dvers?'<b>'+esc(dvers)+'</b> <i>pas encore acceptée</i>':(r.status==='pending'?'<i>personne n’a encore accepté</i>':''))):((r.client?esc(r.client):'<i>client sans nom</i>')+qui)}</div>
         ${dvers?`<div class="mini" data-dirigee="${esc(r.id||'')}" style="margin-top:4px;color:var(--teal-deep);font-weight:700">${I.user||I.users} Choisie par la cliente : les autres prestataires ne la voient pas.</div>`:''}
         <div class="mini" style="margin-top:2px;color:var(--muted)">${esc([quandTxt(r),r.zone].filter(Boolean).join(' · '))}</div>
+        ${r.orderNo?`<div class="mini" data-orderno="${esc(r.orderNo)}" style="margin-top:2px;color:var(--ink-soft)">N° <b class="money" style="white-space:nowrap">${esc(r.orderNo)}</b></div>`:''}
         <div class="row between" style="align-items:center;margin-top:4px;gap:8px">
           <span class="mini money">${eur(montant)}${coup?' <span style="color:var(--coral-deep)">· dont '+eur(coup)+' de coup de pouce</span>':''}</span>
           ${nonEnc?`<span class="chip warn" style="flex:none">${esc(mollieEtatTxt(r.led||{}))}</span>`:''}
@@ -14153,6 +14181,9 @@
       ${foldCard('a-bookings',I.cal,'Réservations en cours','Recherche → acceptée → en cours → validée → réglée',
         isDemo()?bookings:bookingsReels,
         (!isDemo()&&!S.adminReqsLus)?chip('grey','…'):chip(cmdEnCours?'good':'grey',cmdEnCours),(S.adminThreads||[]).some(function(t){return t&&t.reqId&&admThreadNew(t);}))}
+      ${isDemo()?'':foldCard('a-cmd-cherche',I.search,'Retrouver une commande','N° de commande, n° de facture ou nom',
+        `<input class="txt" data-cmdq value="${esc(S.admin.cmdQ||'')}" placeholder="TS-K7P-4QXM, 2026-E-0001, Guillaume…" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Retrouver une commande">
+        <div id="cmdSearchResults">${cmdSearchResultsHtml()}</div>`,'')}
       ${isDemo()?'':foldCard('a-cmd-toutes',I.wallet,'Toutes les commandes','Par statut, puis par métier. Rien n’est coupé.',cmdToutes,
         (!S.adminReqsLus)?chip('grey','…'):chip('grey',reqsVrais.length))}
       ${foldCard('a-prices',I.euro,'Prestations · artisans &amp; tarifs',svcAll.length+' métiers'+(svcNoPro?' · '+svcNoPro+' sans prestataire':''),pricesBody,svcNoPro?chip('coral',svcNoPro+' sans pro'):chip('good',svcAll.length))}
@@ -22007,6 +22038,15 @@
           toast('Rappel envoyé ✓ '+plN(d.envoyes||0,'prestataire')+(d.recents?(' · '+d.recents+' déjà relancé'+(d.recents>1?'s':'')+' cette semaine'):'')+(d.sansEmail?(' · '+d.sansEmail+' sans e-mail'):''));
         }).catch(function(e){E.arme=false;render();toast('⚠︎ '+fbErrAdmin(e));});
         return;}
+      else if(act==='cmd-numeroter'){
+        if(!isAdminAccount()){toast('Réservé à l’administrateur (compte réel)');return;}
+        if(!(FB&&FB.functions&&FB.fn&&FB.fn.httpsCallable)){toast('Indisponible hors ligne, réessayez connecté');return;}
+        if(S._numBusy)return;S._numBusy=true;render();
+        FB.fn.httpsCallable(FB.functions,'numeroterCommandesAnciennes')({}).then(function(r){
+          const d=(r&&r.data)||{};S._numBusy=false;render();
+          toast((Number(d.faits)||0)+' commande'+((Number(d.faits)||0)>1?'s':'')+' numérotée'+((Number(d.faits)||0)>1?'s':''));
+        }).catch(function(e){S._numBusy=false;render();toast('⚠︎ '+fbErrAdmin(e));});
+        return;}
       else if(act==='np-voir'){
         if(!isAdminAccount()){toast('Réservé à l’administrateur (compte réel)');return;}
         if(!(FB&&FB.functions&&FB.fn&&FB.fn.httpsCallable)){toast('Indisponible hors ligne, réessayez connecté');return;}
@@ -24661,6 +24701,7 @@
     const sip=e.target.closest('[data-sepa]');if(sip){S.sepaIban=sip.value;try{localStorage.setItem('ts_sepa_iban',sip.value);}catch(_){}}
     // Recherche de facture (console admin) : on rafraîchit seulement la liste de
     // résultats, sans re-render, pour conserver le focus dans le champ.
+    const cq=e.target.closest('[data-cmdq]');if(cq){S.admin.cmdQ=cq.value;const box=document.getElementById('cmdSearchResults');if(box)box.innerHTML=cmdSearchResultsHtml();}
     const fq=e.target.closest('[data-factq]');if(fq){S.admin.factQ=fq.value;const box=document.getElementById('factSearchResults');if(box)box.innerHTML=factSearchResultsHtml();}
   });
   view.addEventListener('focusout',function(e){

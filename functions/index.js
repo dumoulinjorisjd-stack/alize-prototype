@@ -2158,6 +2158,61 @@ function messageNouvelleMission(r, preferred, tokens) {
   };
 }
 
+/* ── LE NUMÉRO DE COMMANDE (l'éditeur, 29/12/2026) ──
+   « En cas de litige aucun numéro de commande ne peut être transmis. Les numéros sont
+   donnés de manière aléatoire pour ne pas deviner un ordre. » Le tirage est dans
+   `numero-commande.js` ; ici, la RÉSERVATION : un document `numerosCommande/{numéro}` créé
+   dans la même transaction que l'écriture sur la commande. Deux commandes ne peuvent donc
+   jamais porter le même numéro, et un numéro attribué ne change plus. Le client ne
+   l'écrit pas (règle : `orderNo` est un champ serveur). */
+const NC = require('./numero-commande');
+async function attribuerNumeroCommande(db, reqId) {
+  const ref = db.collection('requests').doc(reqId);
+  for (let essai = 0; essai < 6; essai++) {
+    const no = NC.numeroDepuisOctets(crypto.randomBytes(24));
+    if (!no) continue;
+    try {
+      const res = await db.runTransaction(async (tx) => {
+        const r = await tx.get(ref);
+        if (!r.exists) return {fin: ''};
+        const deja = String((r.data() || {}).orderNo || '');
+        if (NC.numeroValide(deja)) {
+          const idx = await tx.get(db.collection('numerosCommande').doc(deja));
+          if (idx.exists && (idx.data() || {}).reqId === reqId) return {fin: deja};
+        }
+        const nref = db.collection('numerosCommande').doc(no);
+        const n = await tx.get(nref);
+        if (n.exists) return {fin: null};      // déjà pris : on retire au sort
+        tx.set(nref, {reqId: reqId, at: FieldValue.serverTimestamp()});
+        tx.update(ref, {orderNo: no});
+        return {fin: no};
+      });
+      if (res.fin !== null) return res.fin;
+    } catch (e) { console.warn('attribuerNumeroCommande', reqId, e); }
+  }
+  console.error('attribuerNumeroCommande : aucun numéro attribué à ' + reqId);
+  return '';
+}
+exports.numeroterCommande = onDocumentCreated('requests/{reqId}', async (event) => {
+  await attribuerNumeroCommande(getFirestore(), event.params.reqId);
+});
+/* LES COMMANDES D'AVANT LE NUMÉRO en reçoivent un, à la demande de la console. On n'écrit
+   QUE ce champ : rien d'autre de la commande ne bouge, et une commande qui en a déjà un
+   le garde. Réservé à l'administrateur. */
+exports.numeroterCommandesAnciennes = onCall(async (request) => {
+  _adminOuRefus(request);
+  const db = getFirestore();
+  const snap = await db.collection('requests').get();
+  let faits = 0, deja = 0;
+  for (const d of snap.docs) {
+    if (NC.numeroValide((d.data() || {}).orderNo)) { deja++; continue; }
+    if (faits >= 400) break;
+    if (await attribuerNumeroCommande(db, d.id)) faits++;
+  }
+  console.log('numeroterCommandesAnciennes : ' + faits + ' numéro(s) attribué(s), ' + deja + ' déjà numérotée(s)');
+  return {faits: faits, deja: deja};
+});
+
 exports.notifyArtisansNewRequest = onDocumentCreated({document: 'requests/{reqId}', secrets: [SMTP_PASS]}, async (event) => {
   const snap = event.data;
   if (!snap) return;
