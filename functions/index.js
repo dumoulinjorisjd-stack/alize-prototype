@@ -2184,7 +2184,12 @@ async function attribuerNumeroCommande(db, reqId) {
         const n = await tx.get(nref);
         if (n.exists) return {fin: null};      // déjà pris : on retire au sort
         tx.set(nref, {reqId: reqId, at: FieldValue.serverTimestamp()});
-        tx.update(ref, {orderNo: no});
+        /* UNE FACTURE ÉMISE NE CHANGE PAS (expert-comptable, 29/12/2026 ; BOI-CF-COM-10-10-30
+           § 300) : une commande déjà facturée ou réglée qui reçoit son numéro après coup le
+           garde pour la recherche, mais sa facture ne l'imprimera jamais. */
+        const dd = r.data() || {};
+        const tardif = !!(dd.saleInvoiceNo || dd.invNo || dd.status === 'paid' || dd.status === 'cancelled');
+        tx.update(ref, tardif ? {orderNo: no, orderNoTardif: true} : {orderNo: no});
         return {fin: no};
       });
       if (res.fin !== null) return res.fin;
@@ -7980,7 +7985,7 @@ function donneesFacture(r, client) {
   const { lines, total } = invoiceLines(r);
   return {
     invNo: String(r.saleInvoiceNo || r.invNo || ''),
-    orderNo: NC.numeroValide(r.orderNo) ? String(r.orderNo) : '',
+    orderNo: (NC.numeroValide(r.orderNo) && !r.orderNoTardif) ? String(r.orderNo) : '',
     dateStr: frDate(r.settledAt),
     datePrestaStr: MF.dateFrLongue(MF.datePrestationISO({ doneProAtMs: msDeTs(r.doneProAt), dateISO: r.dateISO })),
     provider: { legal: r.providerLegal || r.providerName || 'Artisan Ti-Services', address: r.providerAddress || '', siret: r.providerSiret || '', statusType: r.providerStatusType || '', legalForm: r.providerLegalForm || '', capital: r.providerCapital || '', rcsCity: r.providerRcsCity || '' },

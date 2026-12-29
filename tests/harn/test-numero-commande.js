@@ -27,7 +27,7 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(/exports\.numeroterCommande = onDocumentCreated\('requests\/\{reqId\}'/.test(fn), 'chaque commande créée reçoit son numéro');
   ok(/collection\('numerosCommande'\)\.doc\(no\)/.test(fn) && /if \(n\.exists\) return \{fin: null\};/.test(fn), 'le numéro est réservé par un index, retiré au sort s’il est pris');
   ok(/crypto\.randomBytes\(24\)/.test(fn.slice(fn.indexOf('async function attribuerNumeroCommande'), fn.indexOf('exports.numeroterCommande'))), 'le hasard vient de crypto.randomBytes');
-  ok(/'orderNo'\];/.test(regles), 'orderNo est un champ serveur dans les règles');
+  ok(/'orderNo', 'orderNoTardif'\];/.test(regles), 'orderNo est un champ serveur dans les règles');
   ok(/exports\.numeroterCommandesAnciennes = onCall/.test(fn) && /_adminOuRefus\(request\);\s*const db = getFirestore\(\);\s*const snap = await db\.collection\('requests'\)/.test(fn), 'les anciennes commandes se numérotent à la demande, admin seul');
 
   console.log('C — la console l’affiche et le retrouve');

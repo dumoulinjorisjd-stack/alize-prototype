@@ -131,7 +131,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   r = await p.evaluate((m) => { const S = window.__S; S.mission = Object.assign(m, { status: 'paid', invNo: '2026-E-0007' }); S.clientInv = true; window.__render();
     const e = document.querySelector('[data-ref-commande]'); S.clientInv = false; return e ? e.textContent.trim() : ''; }, M('paid'));
   ok(r === 'Réf. commande TS-K7P-4QXM', 'la facture porte « Réf. commande TS-K7P-4QXM »');
-  ok(/if \(inv\.orderNo\) TR\('Réf\. commande ' \+ inv\.orderNo/.test(fn) && /orderNo: NC\.numeroValide\(r\.orderNo\)/.test(fn), 'le PDF de la facture aussi (même donnée)');
+  ok(/if \(inv\.orderNo\) TR\('Réf\. commande ' \+ inv\.orderNo/.test(fn) && /orderNo: \(NC\.numeroValide\(r\.orderNo\) && !r\.orderNoTardif\)/.test(fn), 'le PDF de la facture aussi (même donnée)');
+  r = await p.evaluate((m) => { const S = window.__S; S.mission = Object.assign(m, { status: 'paid', invNo: '2026-E-0007', orderNoTardif: true }); S.clientInv = true; window.__render();
+    const e = document.querySelector('[data-ref-commande]'); S.clientInv = false; return !!e; }, M('paid'));
+  ok(!r, 'une facture déjà émise, numérotée après coup, ne change pas : pas de « Réf. commande »');
+  ok(/const tardif = !!\(dd\.saleInvoiceNo \|\| dd\.invNo \|\| dd\.status === 'paid'/.test(fn) && /orderNoTardif: true/.test(fn), 'le serveur marque un numéro donné après la facture');
   ok(/Votre numéro de commande : <b>' \+ escHtmlS\(F\.orderNo\)/.test(fn), 'et le courriel de la facture');
 
   ok(errs.length === 0, 'aucune erreur de page ' + errs.join(' | '));
