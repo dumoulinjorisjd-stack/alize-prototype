@@ -1112,6 +1112,17 @@
      deux derniers portent pourtant la MÊME classe, et le seul px d'écart venait de
      l'icône. Trois hauteurs sur le même écran pour des commandes de même rang. On les
      pose à 40, ce qui harmonise sans allonger les écrans. */
+  /* VALIDER, C'EST PAYER (29/12/2026) : le récapitulatif de la validation finale. */
+  .rv-etapes{padding:16px 16px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center}
+  .rv-pastille{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none}
+  .rv-pastille svg{width:18px;height:18px}
+  .rv-pastille.ok{background:var(--teal-deep);color:#fff}
+  .rv-pastille.eur{background:var(--ink);color:#fff}
+  .rv-trait{justify-self:center;width:2px;height:14px;background:var(--hair)}
+  .rv-montant{background:var(--ink);color:#fff;padding:16px;text-align:center}
+  .rv-libelle{font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.78}
+  .rv-somme{font-size:34px;font-weight:800;margin-top:2px;white-space:nowrap}
+  .entree-photo{width:100%;aspect-ratio:16/10;object-fit:contain;border-radius:12px;display:block;background:var(--sand-2)}
   .seg{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 13px;border-radius:12px;background:var(--card);border:1.5px solid var(--hair);font-size:13px;font-weight:600;color:var(--ink-soft);transition:all .15s}
   .seg svg{width:16px;height:16px;flex:none}
   .seg.on{background:var(--ink);color:var(--sand);border-color:var(--ink)}
@@ -3968,12 +3979,12 @@
     }catch(_){cb('');}
   }
   // Photo de demande (réduite en data URL, donc transmissible au prestataire).
-  function bookingPhotoDataUrl(file,cb){
+  function bookingPhotoDataUrl(file,cb,maxPx,qualite){
     try{
       const rd=new FileReader();
       rd.onload=function(){const img=new Image();img.onload=function(){
-        const max=1000;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h)||1);w=Math.max(1,Math.round(w*s));h=Math.max(1,Math.round(h*s));
-        try{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);cb(cv.toDataURL('image/jpeg',0.6));}catch(_){cb('');}
+        const max=maxPx||1000;let w=img.width,h=img.height;const s=Math.min(1,max/Math.max(w,h)||1);w=Math.max(1,Math.round(w*s));h=Math.max(1,Math.round(h*s));
+        try{const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);cb(cv.toDataURL('image/jpeg',qualite||0.6));}catch(_){cb('');}
       };img.onerror=function(){cb('');};img.src=rd.result;};
       rd.onerror=function(){cb('');};rd.readAsDataURL(file);
     }catch(_){cb('');}
@@ -6497,6 +6508,20 @@
   function numeroCommandeValide(n){return new RegExp('^TS-['+NUM_CMD_ALPHA+']{3}-['+NUM_CMD_ALPHA+']{4}$').test(String(n||''));}
   function cleNumeroCommande(q){return String(q||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^TS/,'');}
   let cmdLigneConsole=null;
+  /* LA PHOTO DE L'ENTRÉE (29/12/2026) : une image réduite (data:image/jpeg) prise par le
+     client avec son adresse. Liste fermée : rien d'autre ne s'affiche comme image. */
+  function photoEntreeSure(u){u=String(u||'');return (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)&&u.length<400000)?u:'';}
+  function photoEntreeDe(m){
+    if(!m)return '';
+    const a=(m.addressId&&m.addressId!=='__manual')?(S.addresses||[]).find(function(x){return x.id===m.addressId;}):null;
+    return photoEntreeSure((a&&a.photo)||m.entreePhoto||'');
+  }
+  /* QUI ACCUEILLE LE PRESTATAIRE : par défaut le prénom du client, modifiable à la commande. */
+  function prenomDuClient(){const a=S.account||{};return String(a.prenom||String(a.name||'').trim().split(/\s+/)[0]||'').slice(0,40);}
+  function surPlaceDe(m){return String((m&&m.surPlace!=null)?m.surPlace:prenomDuClient()).trim().slice(0,40);}
+  function numeroCommandeHtml(m,centre){
+    return (m&&numeroCommandeValide(m.orderNo))?`<div class="mini" data-orderno-client style="margin-top:3px;color:var(--muted)${centre?';text-align:center':''}">Commande <span class="money" style="white-space:nowrap">${esc(m.orderNo)}</span></div>`:'';
+  }
   /* RETROUVER UNE COMMANDE (29/12/2026) : le numéro qu'un client cite en litige, le numéro
      de la facture qu'il a reçue, ou un nom. Les résultats sont les cartes de commande de la
      console, avec tous leurs gestes : on ne fabrique pas une seconde fiche. */
@@ -7900,6 +7925,9 @@
   var TIER_EN={'bronze':'Bronze','argent':'Silver','or':'Gold','platine':'Platinum','diamant':'Diamond'};
   var DOW_EN={'lun':'Mon','mar':'Tue','mer':'Wed','jeu':'Thu','ven':'Fri','sam':'Sat','dim':'Sun'};
   var T_RE=[
+    [/^Convenu (.+) · déclaré$/,'Agreed $1 · declared'],
+    [/^Sur place : (.+)$/,'On site: $1'],
+    [/^Réf\. commande (.+)$/,'Order ref. $1'],
     [/^([\d\s\u00A0\u202F]+,\d\d €) vous attendent$/,'$1 are waiting for you'],
     [/^([\d\s\u00A0\u202F]+,\d\d €) vous sont dus$/,'$1 is owed to you'],
     [/^Point GPS enregistré, précision ±(\d+) m$/,'GPS point saved, accuracy ±$1 m'],
@@ -8013,6 +8041,23 @@
     }catch(e){console.warn('i18n',e);}
   }
   var EN_DICT={
+    // Valider c'est payer, photo de l'entrée, personne sur place (29/12/2026)
+    "Prestation faite":"Service done",
+    "Prélevé en confirmant":"Charged when you confirm",
+    "Un geste : vous confirmez la prestation et son paiement.":"One tap: you confirm the service and its payment.",
+    "Confirmer et payer":"Confirm and pay",
+    "Commande":"Order",
+    "dont":"incl.",
+    "de pourboire":"tip",
+    "Cet ajustement à la hausse demande votre validation : rien n’est débité au-delà de l’accord sans votre feu vert.":"This upward adjustment needs your approval: nothing beyond the agreement is charged without your go-ahead.",
+    "Sans réponse sous 48 h, c’est validé et payé automatiquement (rappel avant). Signaler un problème suspend le prélèvement.":"Without a reply within 48 h, it is approved and paid automatically (reminder first). Reporting a problem suspends the charge.",
+    "Photo de l’entrée (portail, porte)":"Photo of the entrance (gate, door)",
+    "Changer la photo":"Change photo",
+    "Montrée au prestataire, pour sonner à la bonne porte.":"Shown to the provider, to ring the right door.",
+    "Photo trop lourde, essayez-en une autre":"Photo too large, try another one",
+    "Qui accueille le prestataire ?":"Who will welcome the provider?",
+    "Entrée photographiée par le client":"Entrance photographed by the client",
+    "Entrée":"Entrance",
     "En attente de sa réponse":"Waiting for their reply",
     "Hier":"Yesterday",
     // Identité du client (prénom, nom, téléphone), 22/12/2026
@@ -9596,6 +9641,23 @@
   var TIER_PT={'bronze':'Bronze','argent':'Prata','or':'Ouro','platine':'Platina','diamant':'Diamante'};
   var DOW_PT={'lun':'Seg','mar':'Ter','mer':'Qua','jeu':'Qui','ven':'Sex','sam':'Sáb','dim':'Dom'};
   var PT_DICT={
+    // Valider c'est payer, photo de l'entrée, personne sur place (29/12/2026)
+    "Prestation faite":"Serviço feito",
+    "Prélevé en confirmant":"Cobrado ao confirmar",
+    "Un geste : vous confirmez la prestation et son paiement.":"Um gesto: confirma o serviço e o seu pagamento.",
+    "Confirmer et payer":"Confirmar e pagar",
+    "Commande":"Encomenda",
+    "dont":"dos quais",
+    "de pourboire":"de gorjeta",
+    "Cet ajustement à la hausse demande votre validation : rien n’est débité au-delà de l’accord sans votre feu vert.":"Este ajuste para cima precisa da sua validação: nada além do acordado é cobrado sem a sua autorização.",
+    "Sans réponse sous 48 h, c’est validé et payé automatiquement (rappel avant). Signaler un problème suspend le prélèvement.":"Sem resposta em 48 h, é validado e pago automaticamente (com lembrete antes). Assinalar um problema suspende a cobrança.",
+    "Photo de l’entrée (portail, porte)":"Foto da entrada (portão, porta)",
+    "Changer la photo":"Mudar a foto",
+    "Montrée au prestataire, pour sonner à la bonne porte.":"Mostrada ao prestador, para tocar à porta certa.",
+    "Photo trop lourde, essayez-en une autre":"Foto demasiado pesada, experimente outra",
+    "Qui accueille le prestataire ?":"Quem recebe o prestador?",
+    "Entrée photographiée par le client":"Entrada fotografada pelo cliente",
+    "Entrée":"Entrada",
     "En attente de sa réponse":"À espera da resposta",
     "Hier":"Ontem",
     // Identité du client (prénom, nom, téléphone), 22/12/2026
@@ -11464,6 +11526,9 @@
     "Position introuvable, saisissez l’adresse à la main":"Localização indisponível, introduza a morada manualmente"
   };
   var T_RE_PT=[
+    [/^Convenu (.+) · déclaré$/,'Acordado $1 · declarado'],
+    [/^Sur place : (.+)$/,'No local: $1'],
+    [/^Réf\. commande (.+)$/,'Ref. encomenda $1'],
     [/^([\d\s\u00A0\u202F]+,\d\d €) vous attendent$/,'$1 estão à sua espera'],
     [/^([\d\s\u00A0\u202F]+,\d\d €) vous sont dus$/,'$1 são-lhe devidos'],
     [/^Point GPS enregistré, précision ±(\d+) m$/,'Ponto GPS guardado, precisão ±$1 m'],
@@ -13446,6 +13511,7 @@
           <span class="mini" style="color:${longue?'var(--coral-deep);font-weight:700':'var(--muted)'}">${esc(age)}</span></div>
         </button>
         ${av?cmdAvancement(av,pliee):''}
+        ${pliee?'':cmdValidation(r)}
         ${pliee?((r.status==='expired'&&r.aTort?cmdFin(r):'')+(av?'':`${(r.diff&&r.diff.motif!=='envoyee'&&r.diff.motif!=='relancee')?cmdDiffusion(r):''}${cmdReponses(r,true)}`)):`${av?`<button class="linklike mini" data-fold="${esc(diffCle)}" style="margin-top:8px;color:var(--muted)">Diffusion ${diffOuverte?'▾':'›'}</button>`:''}${(!av||diffOuverte)?`${cmdDiffusion(r)}${cmdReponses(r)}${cmdNonPrevenus(r)}${cmdRelance(r)}`:''}${cmdEssai(r)}
         ${cmdFiche(r)}
         ${cmdMessages(r)}
@@ -15460,6 +15526,45 @@
       },function(err){console.warn('admin ledger',err);});
     }catch(e){console.warn('admin ledger',e);}
   }
+  /* LA TRACE DE LA VALIDATION (l'éditeur, 29/12/2026 : « la trace de sa validation est
+     conservée dans la console quand je retourne dans la prestation ; en cas de litige je
+     peux lui montrer qu'il a bien accepté le paiement »). Écrite par le SERVEUR
+     (`tracerValidation`) dans `validations/{reqId}`, lisible par l'administrateur seul :
+     qui a fait passer la prestation à « réglée », quand (heure serveur), pour combien. */
+  let adminValidUnsub=null;
+  function subscribeAdminValidations(){
+    if(!(FB&&FB.db&&FB.f&&FB.f.onSnapshot))return;
+    try{
+      if(adminValidUnsub){try{adminValidUnsub();}catch(_){}}
+      adminValidUnsub=FB.f.onSnapshot(FB.f.collection(FB.db,'validations'),function(snap){
+        const o={};snap.forEach(function(d){o[d.id]=traceValidationLue(d.data()||{});});
+        S.adminValidations=o;
+        if(S.persona==='admin'&&S.admin&&S.admin.view==='home'&&!S.admin.sel)render();
+      },function(err){console.warn('admin validations',err);});
+    }catch(e){console.warn('admin validations',e);}
+  }
+  function traceValidationLue(v){
+    const ms=function(t){try{return t?(t.toMillis?t.toMillis():Number(t)||0):0;}catch(_){return 0;}};
+    const txt=function(x,n){return String(x==null?'':x).slice(0,n||60);};
+    return {par:(['client','auto','arbitrage','autre'].indexOf(v.par)>=0?v.par:'autre'),at:ms(v.at),montant:Number(v.montant)||0,pourboire:Number(v.pourboire)||0,
+      clientNom:txt(v.clientNom),uid:txt(v.uid,64),carte:(v.carte&&v.carte.last4)?{brand:txt(v.carte.brand,20),last4:txt(v.carte.last4,4)}:null,
+      heures:(v.heures!=null?Number(v.heures):null)};
+  }
+  function cmdValidation(r){
+    const v=(S.adminValidations||{})[r.id];if(!v)return '';
+    const led=(S.adminLedger||[]).find(function(e){return e&&e.reqId===r.id;})||null;
+    const titre={client:'Validée et payée par le client',auto:'Validée automatiquement (48 h sans réponse)',arbitrage:'Réglée après arbitrage',autre:'Passée à « réglée » par un autre compte'}[v.par];
+    const ligne=function(k,val){return val?`<span style="color:var(--muted)">${k}</span><span style="min-width:0">${val}</span>`:'';};
+    return `<div data-trace-validation="${esc(r.id)}" style="margin-top:10px;padding:11px 12px;border-radius:12px;background:var(--teal-wash);border:1px solid var(--hair)">
+      <b style="font-size:13px;color:var(--teal-deep)">${I.check} ${titre}</b>
+      <div class="mini" style="margin-top:5px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px">
+        ${ligne('Qui',v.par==='auto'?'Validation automatique (serveur)':esc(v.clientNom||r.client||'')+(v.par==='autre'&&v.uid?' <span style="color:var(--muted)">(compte '+esc(v.uid)+')</span>':''))}
+        ${ligne('Quand',v.at?`<span style="white-space:nowrap">${esc(dateHeureFr(v.at))}</span>`:'')}
+        ${ligne('Geste',v.par==='client'?'« Confirmer et payer '+esc(eur(v.montant))+' »':'')}
+        ${ligne('Montant',`<span class="money" style="white-space:nowrap">${eur(v.montant)}${v.carte?' · '+esc(v.carte.brand)+' •••• '+esc(v.carte.last4):''}</span>`)}
+        ${ligne('Paiement',(led&&led.molliePaymentId)?`<span class="money" style="white-space:nowrap">${esc(led.molliePaymentId)}</span>`:'')}
+      </div></div>`;
+  }
   let adminThreadsUnsub=null;
   function subscribeAdminThreads(){
     if(!(FB&&FB.db))return;
@@ -16913,7 +17018,7 @@
       }
       const sm=missionStatusMeta(m.status);const canDel=(m.status==='searching'||m.status==='pending');
       const chip=`<span class="chip ${sm.c}">${sm.l}</span>`;
-      const head=`<div class="row between"><b style="font-size:14px">${unreadBadge(m)}${esc(m.svcName)}</b>${chip}</div><div class="mini" style="margin-top:3px">${esc(quandTxt(m))}${m.provider&&m.provider.nm?' · '+esc(m.provider.nm):''} · ${I.pin} ${esc(migZone(m.zone))}</div>`;
+      const head=`<div class="row between"><b style="font-size:14px">${unreadBadge(m)}${esc(m.svcName)}</b>${chip}</div><div class="mini" style="margin-top:3px">${esc(quandTxt(m))}${m.provider&&m.provider.nm?' · '+esc(m.provider.nm):''} · ${I.pin} ${esc(migZone(m.zone))}</div>${numeroCommandeHtml(m)}`;
       // Indicateur permanent « recherche active » : rassure l'utilisateur que
       // l'attente n'est pas un bug — personne n'a simplement encore répondu.
       const srchNote=canDel?`<div class="row" style="gap:11px;align-items:center;margin-top:11px;background:var(--coral-wash);border-radius:12px;padding:10px 12px"><span class="srch-badge">${I.search}</span><span class="mini" style="color:var(--coral-deep);line-height:1.4">On sollicite les meilleurs prestataires de votre zone pour vous.</span></div>`:'';
@@ -17095,6 +17200,17 @@
       </div>
       <div class="footcta" style="position:static;background:none;padding:16px 0 0"><button class="btn primary" data-act="save-profile"${ok?'':' disabled'}>${I.check} Enregistrer</button></div></div>`;
   }
+  /* LA PHOTO DE L'ENTRÉE (l'éditeur, 29/12/2026 : « pour éviter que les personnes se
+     trompent de maison, le client peut mettre une photo de la porte ou du portail »).
+     Prise une fois avec l'adresse, reprise à chaque commande, montrée au prestataire
+     une fois la mission acceptée, comme l'adresse. */
+  function champPhotoEntree(photo){
+    const u=photoEntreeSure(photo);
+    return `<div class="field" data-champ-entree style="margin:14px 0 0"><label>${I.camera||''} Photo de l’entrée (portail, porte)</label>
+      ${u?`<img class="entree-photo" src="${u}" alt="Entrée">`:''}
+      <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="btn ghost sm" style="width:auto;padding:8px 12px;cursor:pointer">${u?'Changer la photo':'Ajouter une photo'}<input type="file" accept="image/*" data-entree-file style="display:none"></label>${u?`<button class="btn ghost sm" type="button" data-act="addr-photo-del" style="width:auto;padding:8px 12px">Retirer</button>`:''}</div>
+      <p class="mini" style="margin-top:6px">Montrée au prestataire, pour sonner à la bonne porte.</p></div>`;
+  }
   function clientAddrEdit(){
     const f=S.addrForm;const isNew=!f.id;
     return `<div class="pad"><button class="reset" data-act="addr-cancel" style="margin:8px 0 2px">← Retour</button>
@@ -17106,6 +17222,7 @@
         <div class="field" style="margin-bottom:0"><label>Secteur</label></div>${isleZone(f.zone,'af')}
         <div class="field"><label>Point GPS permanent</label>${blocPointGps({geo:f.geo,target:'addr',acte:'addr-geo',aide:'Placez-vous à l\'adresse, ou posez le point sur la carte sans y être.'})}</div>
         <div class="field" style="margin:0"><label>${I.key} Infos d'accès (transmises au prestataire)</label><textarea rows="2" data-af="access" placeholder="Ex. Code portail 4521 · chat à la maison · clé sous le pot">${esc(f.access||'')}</textarea><p class="mini" style="margin-top:6px">Saisi une seule fois pour ce logement, repris automatiquement à chaque réservation.</p></div>
+        ${champPhotoEntree(f.photo)}
       </div>
       <div class="stack" style="margin-top:16px"><button class="btn primary" data-act="addr-save">${I.check} Enregistrer</button>
       ${!isNew?`${S.addrDefault!==f.id?`<button class="btn ghost sm" data-act="addr-default">Définir comme adresse par défaut</button>`:''}<button class="btn ghost sm" data-act="addr-delete">Supprimer cette adresse</button>`:''}</div></div>`;
@@ -17498,7 +17615,7 @@
     if(m.status==='pending'&&m.preferredUid){const who=(m.preferredName||'Votre prestataire').split(' ')[0];head={t:'En attente de '+esc(who),d:esc(m.preferredName||'Votre prestataire')+' a reçu votre demande, vous serez prévenu dès sa réponse.'};}
     return `<div class="pad"><div style="height:8px"></div>
       <div class="row between"><span class="chip ${m.status==='pending'?'coral':'good'}">${m.status==='pending'?'En attente':'Confirmée'}</span><span class="mini">${m.svcName} · ${durTxt(m)}${(needsPeople(m.svc)&&peopleOf(m)>1)?' · '+I.users+' '+peopleLbl(peopleOf(m)):''}${(m.frequency&&m.frequency!=='ponctuelle')?' · '+I.repeat+' '+freqInfo(m.frequency).short:''}</span></div>
-      <div class="h-hello" style="margin-top:8px;text-align:center">${head.t}</div><p class="sub" style="text-align:center">${head.d}</p>
+      <div class="h-hello" style="margin-top:8px;text-align:center">${head.t}</div><p class="sub" style="text-align:center">${head.d}</p>${numeroCommandeHtml(m,true)}
       ${barreEtapes(m)}
       ${/* CE QU'IL A DEMANDÉ SE RELIT PENDANT L'ATTENTE. La ligne n'existait QUE pour un
             créneau souple ; celui qui avait fixé une heure précise n'avait, sur tout
@@ -17575,14 +17692,36 @@
       ${custom?`<div class="field" style="margin:10px 0 0"><input class="txt" inputmode="decimal" data-tipcustom value="${(cur||!isPreset)&&cur?cur:''}" placeholder="Montant du pourboire (€)"></div>`:''}
     </div>`;
   }
+  /* VALIDER, C'EST PAYER (l'éditeur, 29/12/2026 : « au moment où le client fait la
+     dernière validation, un récapitulatif du montant qu'il va être prélevé, en lui
+     montrant bien que c'est le moment où il confirme la prestation mais aussi le
+     paiement ; pas un texte long, visuel »). Deux pastilles — la prestation faite, le
+     paiement — et le montant en grand. Le bouton dit les deux gestes. */
+  function libelleConfirmer(t){return `${I.check} Confirmer et payer <span class="money" style="white-space:nowrap">${eur(t.total)}</span>`;}
+  function majMontantValider(){
+    const m=S.mission;if(!m)return;const t=totals(m);
+    const bb=document.querySelector('[data-act="confirm-done"]');if(bb){bb.innerHTML=libelleConfirmer(t);i18nApply(bb);}
+    const mt=document.querySelector('[data-montant-preleve]');if(mt)mt.textContent=eur(t.total);
+    const dp=document.querySelector('[data-dont-pourboire]');if(dp){dp.style.display=t.tip?'':'none';const v=dp.querySelector('.money');if(v)v.textContent=eur(t.tip);}
+  }
   function clientConfirm(){
     const m=S.mission,t=totals(m),p=m.provider||{nm:'Votre prestataire',ini:'AR',jobs:0};
-    const adj=(m.finalHours!=null&&m.finalHours!==m.duration);const agreed=m.rate*m.duration;const d=(m.finalHours||m.duration)-m.duration;
+    const adj=(m.finalHours!=null&&m.finalHours!==m.duration);const d=(m.finalHours||m.duration)-m.duration;
     return `<div class="pad"><div style="height:10px"></div><span class="eyebrow">Prestation terminée</span><div class="h-hello">${esc(p.nm)} a terminé</div>
       ${barreEtapes(m)}
-      <p class="sub">${adj?'Le prestataire a <b>ajusté la durée</b>. Vérifiez, puis validez l’ajustement, ou signalez votre désaccord.':'Vérifiez que tout est bon, puis confirmez.'}</p>
-      <div class="card" style="padding:16px;margin-top:16px"><div class="row" style="gap:12px"><div class="avatar">${p.ini}</div><div style="flex:1"><b style="font-size:15px">${m.svcName}</b><div class="mini">${durTxt(m,billHours(m))} · ${esc(quandTxt(m))}</div></div></div><hr class="dashed">
-      ${adj?`<div class="receipt-line"><span>Estimation convenue</span><span class="mini">${durTxt(m)} · ${eur(agreed)}</span></div><div class="receipt-line"><span>${isDayU(m)?'Jours déclarés':'Durée déclarée'} par le prestataire</span><b>${durTxt(m,m.finalHours)}</b></div><div class="receipt-line"><span>Montant ajusté (${d>0?'+':''}${d} ${isDayU(m)?'j':'h'})</span><b class="money" style="color:${d>0?'var(--coral-deep)':'var(--good)'}">${eur(t.total)}</b></div>`:(t.tip?`<div class="receipt-line"><span>Prestation</span><b>${eur(t.total-t.tip)}</b></div><div class="receipt-line"><span>${I.heart} Pourboire (au prestataire)</span><b>${eur(t.tip)}</b></div><div class="receipt-line"><span><b>Total</b></span><b>${eur(t.total)}</b></div>`:`<div class="receipt-line"><span>Montant (débit auto)</span><b>${eur(t.total)}</b></div>`)}
+      <p class="sub">${adj?'Le prestataire a <b>ajusté la durée</b>. Vérifiez, puis validez l’ajustement, ou signalez votre désaccord.':'Un geste&nbsp;: vous confirmez la prestation et son paiement.'}</p>
+      <div class="card" data-recap-valider style="padding:0;margin-top:16px;overflow:hidden">
+        <div class="rv-etapes">
+          <span class="rv-pastille ok">${I.check}</span>
+          <div style="min-width:0"><b style="font-size:15px">Prestation faite</b><div class="mini">${esc(m.svcName)} · ${durTxt(m,billHours(m))} · ${esc(quandTxt(m))} · ${esc(p.nm)}</div>
+            ${adj?`<div class="mini" style="margin-top:2px;color:${d>0?'var(--coral-deep)':'var(--good)'}">Convenu ${durTxt(m)} · déclaré <b>${durTxt(m,m.finalHours)}</b></div>`:''}</div>
+          <span class="rv-trait"></span><span></span>
+          <span class="rv-pastille eur">€</span>
+          <div style="min-width:0"><b style="font-size:15px">Paiement</b><div class="mini">${esc(cardTxt())}${numeroCommandeValide(m.orderNo)?` · Commande <span class="money" style="white-space:nowrap">${esc(m.orderNo)}</span>`:''}</div></div>
+        </div>
+        <div class="rv-montant"><div class="rv-libelle">Prélevé en confirmant</div><div class="money rv-somme" data-montant-preleve>${eur(t.total)}</div>
+          <div class="mini" data-dont-pourboire style="color:#fff;opacity:.8;margin-top:2px${t.tip?'':';display:none'}">dont <span class="money" style="white-space:nowrap">${eur(t.tip)}</span> de pourboire</div></div>
+      </div>
       ${(t.tip>0||(adj&&d>0))?(function(){
         const quoi=(t.tip>0&&adj&&d>0)?'Le pourboire et les heures en plus dépassent':(t.tip>0?'Le pourboire dépasse':'Les heures en plus dépassent');
         // Sans carte mémorisée, ce second prélèvement obligerait le client à ressaisir sa
@@ -17593,15 +17732,13 @@
             <button class="btn ghost sm" data-act="card-setup" style="margin-top:8px;width:auto;padding:8px 13px"${S.cardSetupBusy?' disabled':''}>${I.card}&nbsp;${S.cardSetupBusy?'Ouverture…':'Enregistrer ma carte'}</button>`;
         return `<p class="mini" style="margin-top:6px;color:var(--muted)">${quoi} le montant réservé à la commande&nbsp;: cette part est prélevée à part, sur ${c?('votre carte '+esc(c.brand)+(c.last4?(' ••••&nbsp;'+esc(c.last4)):'')):'la même carte'}.</p>`;
       })():''}
-      ${(adj&&t.tip)?`<div class="receipt-line"><span>${I.heart} dont pourboire (prestataire)</span><b>${eur(t.tip)}</b></div>`:''}
-      <div class="receipt-line"><span>Réglé sur</span><b>${cardTxt()}</b></div></div>
       ${adj?`<div class="banner coral" style="margin-top:14px">${I.shield}<span>Vous ne pouvez refuser l’ajustement sans en informer Ti-Services, qui tranchera le désaccord.</span></div>`:''}
       ${tipCard(m)}
-      <div class="stack" style="margin-top:18px"><button class="btn good" data-act="confirm-done">${I.check} ${adj?'Valider '+m.finalHours+' h · '+eur(t.total):('Confirmer la prestation'+(t.tip?'<span> · '+eur(t.total)+'</span>':''))}</button>
+      <div class="stack" style="margin-top:18px"><button class="btn good" data-act="confirm-done">${libelleConfirmer(t)}</button>
       ${adj?`<button class="btn ghost sm" data-act="dispute-open">Je ne suis pas d’accord avec l’ajustement</button>`:`<button class="btn ghost sm" data-act="report-issue">Signaler un problème</button>`}
       ${(adj&&d>0)
-        ? `<p class="mini" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:5px">${I.shield} Cet ajustement <b>à la hausse</b> demande <b>votre validation</b>, pas de validation automatique, et rien n'est débité au-delà de l'accord sans votre feu vert.</p>`
-        : `<p class="mini" style="text-align:center;display:flex;align-items:center;justify-content:center;gap:5px">${I.clock} Sans réponse de votre part sous <b>48&nbsp;h</b>, la prestation est validée et réglée automatiquement, un rappel vous est envoyé avant. <b>Signaler un problème suspend le prélèvement.</b></p>`}</div></div>`;
+        ? `<p class="mini" style="text-align:center">Cet ajustement à la hausse demande votre validation&nbsp;: rien n’est débité au-delà de l’accord sans votre feu vert.</p>`
+        : `<p class="mini" style="text-align:center">Sans réponse sous 48&nbsp;h, c’est validé et payé automatiquement (rappel avant). Signaler un problème suspend le prélèvement.</p>`}</div></div>`;
   }
   function clientDispute(){
     const m=S.mission,t=totals(m),agreed=m.rate*m.duration;
@@ -18100,7 +18237,7 @@
       // jamais faire échouer la demande si elles sont volumineuses.
       if(m.photos&&m.photos.length){try{ await FB.f.updateDoc(ref,{photos:m.photos.slice(0,4)}); }catch(_){}}
       // Détails privés (adresse exacte, GPS, accès) — révélés seulement au prestataire assigné.
-      try{ await FB.f.setDoc(FB.f.doc(FB.db,'requests',ref.id,'private','details'),{address:m.address||'',zone:m.zone||'',geo:m.geo||null,access:m.access||'',clientPhone:(S.account&&S.account.phone)||'',clientName:first,clientPhoto:(S.account&&S.account.photo)||null,colis:(m.svc==='colis'&&m.colis)?{recipient:m.colis.recipient||'',idFront:m.colis.idFront||null,idBack:m.colis.idBack||null,items:(m.colis.items||[]).map(function(it){return {type:it.type,num:it.num||'',photo:it.photo||null};}),deadline:m.colis.deadline||'',mainPropreAck:!!m.colis.mainPropreAck,poste:m.poste||'',dateFrom:m.dateFrom||'',dateTo:m.dateTo||''}:null}); }catch(_){}
+      try{ await FB.f.setDoc(FB.f.doc(FB.db,'requests',ref.id,'private','details'),{address:m.address||'',zone:m.zone||'',geo:m.geo||null,access:m.access||'',entreePhoto:photoEntreeDe(m)||null,surPlace:(m.svc==='colis'?'':surPlaceDe(m)),clientPhone:(S.account&&S.account.phone)||'',clientName:first,clientPhoto:(S.account&&S.account.photo)||null,colis:(m.svc==='colis'&&m.colis)?{recipient:m.colis.recipient||'',idFront:m.colis.idFront||null,idBack:m.colis.idBack||null,items:(m.colis.items||[]).map(function(it){return {type:it.type,num:it.num||'',photo:it.photo||null};}),deadline:m.colis.deadline||'',mainPropreAck:!!m.colis.mainPropreAck,poste:m.poste||'',dateFrom:m.dateFrom||'',dateTo:m.dateTo||''}:null}); }catch(_){}
       subscribeClientRequest(ref.id);
     }catch(e){ console.warn('requests write failed',e); m.reqId=null; toast('⚠︎ Demande non enregistrée : '+fbErrTxt(e)); }
   }
@@ -18327,6 +18464,7 @@
         if(r.providerStatusType!=null&&m.providerStatusType!==r.providerStatusType){m.providerStatusType=r.providerStatusType;touched=true;}if(r.providerLegalForm!=null&&m.providerLegalForm!==r.providerLegalForm){m.providerLegalForm=r.providerLegalForm;touched=true;}{const _fp=dateMs(r.doneProAt),_rg=dateMs(r.settledAt);if(_fp&&m.doneProAtMs!==_fp){m.doneProAtMs=_fp;touched=true;}if(_rg&&m.settledAtMs!==_rg){m.settledAtMs=_rg;touched=true;}}if(r.providerAgeBand!=null&&m.providerAgeBand!==r.providerAgeBand){m.providerAgeBand=r.providerAgeBand;touched=true;}if(r.providerBabyJobs!=null&&m.providerBabyJobs!==r.providerBabyJobs){m.providerBabyJobs=r.providerBabyJobs;touched=true;}
         if(Array.isArray(r.providerDiplomas))m.providerDiplomas=r.providerDiplomas;
         if(r.clientConfirmed!=null&&m.clientConfirmed!==r.clientConfirmed){m.clientConfirmed=r.clientConfirmed;touched=true;}
+        if(numeroCommandeValide(r.orderNo)&&m.orderNo!==r.orderNo){m.orderNo=r.orderNo;touched=true;}
         if(r.colisSigned!=null&&m.colis&&m.colis.signed!==r.colisSigned){m.colis.signed=r.colisSigned;m.colis.signedAt=m.colis.signedAt||r.colisSignedAt||Date.now();touched=true;}
         if(r.colisSignature&&m.colis&&!m.colis.signature){m.colis.signature=r.colisSignature;touched=true;}
         // Filet de sécurité : dès que la demande est prise en charge, le client DOIT
@@ -18747,6 +18885,16 @@
     // Parrainage : pas le code de démo (« MARILOU-SBH ») ni de faux filleuls.
     S.referralCode='';S.filleuls=[];
   }
+  /* QUI ACCUEILLE LE PRESTATAIRE (l'éditeur, 29/12/2026) : « à la dernière étape, le
+     prénom de la personne qui recevra le prestataire sur place ». Prérempli avec le
+     prénom du client ; la photo de l'entrée, s'il en a mis une, se relit ici. */
+  function carteSurPlace(m){
+    if(!m||m.svc==='colis'||m.locationMode==='salon')return '';
+    const ph=photoEntreeDe(m);const a=(m.addressId&&m.addressId!=='__manual')?(S.addresses||[]).find(function(x){return x.id===m.addressId;}):null;
+    return `<div class="card" data-sur-place style="padding:15px;margin-top:12px">
+      ${(a||m.address)?`<div class="row" style="gap:12px;align-items:center;margin-bottom:12px">${ph?`<img src="${ph}" alt="" style="width:64px;height:44px;object-fit:cover;border-radius:8px;flex:none">`:`<span class="benic" style="flex:none">${I.pin}</span>`}<div style="min-width:0"><b style="font-size:14px">${esc((a&&a.label)||'Adresse')}</b><div class="mini">${esc((a&&a.address)||m.address||'')}</div></div></div>`:''}
+      <div class="field" style="margin:0"><label>Qui accueille le prestataire&nbsp;?</label><input class="txt" data-surplace value="${esc(surPlaceDe(m))}" placeholder="Prénom" autocapitalize="words" maxlength="40" autocomplete="off"></div></div>`;
+  }
   function clientPay(){
     const m=S.draft,t=totals(m);
     const recap=`<div class="card" style="padding:15px;margin-top:14px"><div class="row between"><b style="font-size:14px">${m.svcName}</b><b class="money">${eur(t.total)}</b></div><div class="mini" style="margin-top:3px">${quandTxt(m)}${isForfait(m)?'':' · '+durTxt(m)} · ${m.zone}</div><hr class="dashed"><p class="mini" style="margin:0;color:var(--muted)">${(function(){const A=arrhesDuSvc(m&&m.svc);return A.pct>0?I.clock+' Annulation gratuite jusqu\'à '+annulDelaiTxt(A.h)+' avant. Ensuite, '+eur(arrhesMontant(t.total,A.pct))+' ('+A.pct+'&nbsp;%) dus au prestataire (CGV).':I.check+' Annulation gratuite à tout moment.';})()}</p></div>`;
@@ -18779,6 +18927,7 @@
       return `<div class="pad"><button class="reset" data-act="pay-back" style="margin:8px 0 2px">← Retour</button>
         <span class="eyebrow">${I.lock} Paiement sécurisé</span><div class="h-hello">Confirmer la réservation</div>
         ${recap}
+        ${carteSurPlace(m)}
         ${reassure}
         <div class="footcta" style="position:static;background:none;padding:18px 0 0"><button class="btn primary" data-act="pay-confirm">${_enreg?`${I.card} Enregistrer ma carte`:(_gesteConnu?`${I.lock} Payer en sécurité · ${eur(t.total)}`:`${I.lock} Continuer · ${eur(t.total)}`)}</button><p class="mini" style="text-align:center;margin-top:10px;line-height:1.5">${I.shield} Paiement par Mollie, établissement agréé : Ti-Services ne voit jamais votre carte.<br>L'ouverture peut prendre quelques secondes, ne fermez pas la fenêtre.</p></div></div>`;
     }
@@ -18790,6 +18939,7 @@
         <span class="eyebrow">${I.card} Réservation</span><div class="h-hello">Confirmer la réservation</div>
         <p class="sub" style="margin-top:6px">Aucun débit maintenant, vous ne payez qu'après une prestation validée. ${betaTag()?'<b>Démonstration</b> : aucune carte requise.':''}</p>
         ${recap}
+        ${carteSurPlace(m)}
         ${reassure}
         <div class="footcta" style="position:static;background:none;padding:18px 0 0"><button class="btn primary" data-act="pay-confirm">${I.search} Confirmer · trouver un prestataire · ${eur(t.total)}</button>
         <button class="btn ghost sm" data-act="pay-change" style="margin-top:10px;width:auto;padding:9px 14px">${I.card} Ajouter une carte (facultatif)</button>
@@ -18800,6 +18950,7 @@
         <span class="eyebrow">${I.card} Paiement</span><div class="h-hello">Confirmer la réservation</div>
         <p class="sub" style="margin-top:6px">Réglé automatiquement après la prestation, avec votre moyen de paiement enregistré.</p>
         ${recap}
+        ${carteSurPlace(m)}
         <div class="card" style="padding:16px;margin-top:12px"><div class="eyebrow" style="color:var(--muted)">Moyen de paiement</div>
           <div class="row between" style="margin-top:10px"><div class="row" style="gap:11px;align-items:center"><span class="benic">${I.card}</span><div><b>${S.card.brand} ••••&nbsp;${S.card.last4}</b><div class="mini">Expire ${S.card.exp||'08/28'}</div></div></div><span class="chip good">${I.check} Enregistrée</span></div>
           <button class="btn ghost sm" data-act="pay-change" style="margin-top:12px">Changer de moyen de paiement</button>
@@ -18874,7 +19025,7 @@
             <svg class="inv-logo" viewBox="18.4 19.9 83.1 90.2"><g transform="translate(60 63) scale(0.8) translate(-60 -55)"><path d="M60 7 l3.4 7 7.7 1.1 -5.6 5.4 1.3 7.6 -6.8 -3.6 -6.8 3.6 1.3 -7.6 -5.6 -5.4 7.7 -1.1z" fill="#FFC24B" stroke="#2A2340" stroke-width="1.6" stroke-linejoin="round"/><g stroke="#FF6A5B" stroke-width="12" stroke-linecap="round" fill="none"><path d="M40 72 C 30 90, 26 97, 19 97"/><path d="M50 79 C 46 96, 44 101, 39 103"/><path d="M60 81 L60 103"/><path d="M70 79 C 74 96, 76 101, 81 103"/><path d="M80 72 C 90 90, 94 97, 101 97"/></g><path d="M60 28 C 39 28, 29 45, 29 61 C 29 76, 43 83, 60 83 C 77 83, 91 76, 91 61 C 91 45, 81 28, 60 28 Z" fill="#FF6A5B" stroke="#2A2340" stroke-width="3"/><circle cx="50" cy="57" r="7.5" fill="#fff" stroke="#2A2340" stroke-width="2"/><circle cx="70" cy="57" r="7.5" fill="#fff" stroke="#2A2340" stroke-width="2"/><circle cx="51.4" cy="58.2" r="3.5" fill="#2A2340"/><circle cx="71.4" cy="58.2" r="3.5" fill="#2A2340"/><circle cx="41.5" cy="66" r="3.2" fill="#FF9B8F"/><circle cx="78.5" cy="66" r="3.2" fill="#FF9B8F"/><path d="M54 68 Q60 74 66 68" stroke="#2A2340" stroke-width="2.6" fill="none" stroke-linecap="round"/></g></svg>
             <div><div class="inv-wordmark"><span>Ti</span>-Services</div><div class="inv-tag">Services à la demande · Saint-Barthélemy</div></div>
           </div>
-          <div class="inv-title"><div class="inv-facture">FACTURE</div><div class="inv-meta">${factNumeroHtml(no)}</div><div class="inv-meta">${dt}</div>${factPrestaHtml(m,'inv-meta')}<span class="inv-paid">✓ PAYÉE</span></div>
+          <div class="inv-title"><div class="inv-facture">FACTURE</div><div class="inv-meta">${factNumeroHtml(no)}</div><div class="inv-meta">${dt}</div>${factPrestaHtml(m,'inv-meta')}<span class="inv-paid">✓ PAYÉE</span>${numeroCommandeValide(m.orderNo)?`<div class="inv-meta" data-ref-commande>Réf. commande ${esc(m.orderNo)}</div>`:''}</div>
         </div>
         <div class="inv-parties">
           <div class="inv-party"><div class="inv-lbl">Prestataire</div><b>${esc(factNomPrestataire({legal:m.providerLegal||(p&&p.nm)||'',statusType:m.providerStatusType,legalForm:m.providerLegalForm})||'Artisan Ti-Services')}</b>${m.providerStatusType==='micro'?'<div class="mut">Micro-entreprise</div>':(m.providerLegalForm?`<div class="mut">${esc(m.providerLegalForm)}</div>`:'')}${m.providerAddress?`<div class="mut">${esc(m.providerAddress)}</div>`:`<div class="mut">Saint-Barthélemy</div>`}${m.providerSiret?`<div class="mut">SIRET ${esc(m.providerSiret)}</div>`:''}</div>
@@ -20943,17 +21094,26 @@
      problème survient — ce n'est pas une information à relire, c'est une porte de
      sortie. L'adresse, le client et le montant restent aussi : on les lit d'un coup
      d'œil et ils ne poussent rien vers le bas. */
+  function entreeProHtml(m){
+    if(!m||m.svc==='colis')return '';
+    const ph=photoEntreeSure(m.entreePhoto),qui=String(m.surPlace||'').trim();
+    if(!ph&&!qui)return '';
+    return `<div class="card" data-entree-pro style="padding:14px;margin-top:12px">
+      ${qui?`<b style="font-size:14px">Sur place&nbsp;: ${esc(qui)}</b>`:''}
+      ${ph?`<img class="entree-photo" src="${ph}" alt="Entrée" style="margin-top:${qui?10:0}px"><div class="mini" style="margin-top:6px;color:var(--muted)">Entrée photographiée par le client</div>`:''}</div>`;
+  }
   function proActive(){
     const m=S.mission,t=totals(m);
     const enCours=(m.status==='working');
     const next={accepted:{lbl:'Démarrer la prestation',to:'working'},working:{lbl:'J’ai terminé la prestation',to:'done_pro'}}[m.status];
     const stLabel={accepted:'À venir · '+m.slot,working:'En cours'}[m.status];
     return `<div class="pad"><button class="reset" data-act="promiss-back" style="margin:8px 0 2px">← Mes missions</button><div class="row between"><span class="chip good">${stLabel}</span><span class="mini">Mission remportée ${I.party}</span></div>
-      <div class="h-hello" style="margin-top:8px">${m.svcName}</div>
+      <div class="h-hello" style="margin-top:8px">${m.svcName}</div>${numeroCommandeHtml(m)}
       ${(m.svc==='baby'&&m.status==='accepted')?(m.clientConfirmed?`<div class="banner teal" style="margin-top:10px">${I.check}<span><b>Garde confirmée par le client</b>, il a validé après votre échange.</span></div>`:`<div class="banner teal" style="margin-top:10px">${I.chat}<span>Le client voit votre profil (photo, diplômes, présentation) et peut <b>vous contacter par message</b> pour faire connaissance avant de confirmer la garde. Vos numéros seront partagés une fois la garde confirmée.</span></div>`):''}
       ${m.svc==='colis'?`${colisTourneeBanner(m)}${colisDossier(m,true)}<div class="card" style="padding:15px;margin-top:12px"><div class="row between"><span class="sub">Livrer à</span><b style="text-align:right;max-width:60%">${esc(proClientName(m))} · ${esc(m.address||'')}</b></div><div class="row between" style="margin-top:6px"><span class="sub">Vous percevez</span><b class="money" style="color:var(--teal-deep)">${eur(t.payout)}</b></div></div>`
       :`<div class="card" style="padding:15px;margin-top:12px"><div class="row" style="gap:8px;flex-wrap:wrap"><span class="chip grey">${I.clock} ${m.slot}</span>${(m.acts&&m.acts.length)?'':`<span class="chip grey">${durTxt(m)}</span>`}</div><div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><span class="chip grey">${I.pin} ${esc(m.address)}</span></div>${(m.acts&&m.acts.length)?`<div class="row between" style="margin-top:10px;align-items:flex-start"><span class="sub">Prestations</span><b style="text-align:right;max-width:60%">${m.acts.map(function(a){return esc(a.nm)+((a.qty||1)>1?' ×'+a.qty:'');}).join('<br>')}</b></div>`:''}<hr class="dashed"><div class="row between"><span class="sub">Client</span><span class="row" style="gap:8px;align-items:center">${avatarPhoto(proClientPhoto(m),inits(proClientName(m)),'sm')}<b>${esc(proClientName(m))}</b></span></div><div class="row between" style="margin-top:6px"><span class="sub">Vous percevez</span><b class="money" style="color:var(--teal-deep)">${eur(t.payout)}</b></div></div>`}
       ${(m.photos&&m.photos.length)?`<div class="card" style="padding:14px;margin-top:12px"><div class="eyebrow" style="color:var(--muted)">Photos du client</div><div class="thumbs" style="margin-top:8px">${m.photos.map(u=>`<div class="thumb"><img class="viewable" data-docname="photo-client" src="${u}" alt="Photo du client, appuyer pour agrandir"></div>`).join('')}</div></div>`:''}
+      ${entreeProHtml(m)}
       ${m.access?`<div class="card" style="padding:14px;margin-top:12px"><div class="eyebrow" style="color:var(--muted)">${I.key} Infos d'accès</div><p class="sub" style="margin-top:6px;color:var(--ink-soft)">${esc(m.access)}</p></div>`:''}
       ${(m.geo&&!enCours)?`<div class="card" style="padding:14px;margin-top:12px"><div class="row between"><span class="chip">${I.pin} Localisation du domicile</span><span class="mini" style="color:var(--muted)">Itinéraire ci-dessous</span></div>${miniMap(m.geo,'route')}
         <a class="btn primary sm" href="${navUrl(m.geo.lat,m.geo.lng)}" target="_blank" rel="noopener" style="margin-top:12px;justify-content:center">${I.compass} Lancer la navigation</a>
@@ -21752,7 +21912,7 @@
       acts:Array.isArray(r.acts)?r.acts.slice():null,
       options:Array.isArray(r.options)?r.options.map(function(o){return Object.assign({},o);}):null,
       people:r.people||1,locationMode:r.locationMode||'domicile',poste:r.poste||''};
-    if(det.address){src.address=det.address;src.addressId='__manual';src.geo=det.geo||null;src.access=det.access||'';}
+    if(det.address){src.address=det.address;src.addressId='__manual';src.geo=det.geo||null;src.access=det.access||'';src.entreePhoto=photoEntreeSure(det.entreePhoto)||null;}
     renewMission(src);
   }
   function renewMission(src){
@@ -23321,7 +23481,7 @@
     if(b.dataset.act&&b.dataset.act.indexOf('rmphoto:')===0){const i=+b.dataset.act.split(':')[1];if(S.draft&&S.draft.photos){const u=S.draft.photos[i];if(u&&u.indexOf('blob:')===0){try{URL.revokeObjectURL(u);}catch(_){}}S.draft.photos.splice(i,1);renderConfig();}return;}
     if(b.dataset.act&&b.dataset.act.indexOf('ics:')===0){const i=+b.dataset.act.split(':')[1];const a=(S._agAppts||S.agenda||[])[i];if(a)downloadIcs(icsBuild([a]),'ti-services-'+(a.svc||'rdv')+'.ics');return;}
     if(b.dataset.act==='ics-all'){const up=(S._agAppts||S.agenda||[]).filter(a=>a.status!=='done');if(up.length)downloadIcs(icsBuild(up),'ti-services-agenda.ics');return;}
-    if(b.dataset.act&&b.dataset.act.indexOf('addr-edit:')===0){const a=S.addresses.find(x=>x.id===b.dataset.act.split(':')[1]);if(a){S.addrForm={id:a.id,label:a.label,address:a.address,zone:a.zone,geo:a.geo?{...a.geo}:null,access:a.access||''};render();}return;}
+    if(b.dataset.act&&b.dataset.act.indexOf('addr-edit:')===0){const a=S.addresses.find(x=>x.id===b.dataset.act.split(':')[1]);if(a){S.addrForm={id:a.id,label:a.label,address:a.address,zone:a.zone,geo:a.geo?{...a.geo}:null,access:a.access||'',photo:photoEntreeSure(a.photo)||null};render();}return;}
     if(b.dataset.act&&b.dataset.act.indexOf('conc-view:')===0){S.concView=b.dataset.act.split(':')[1];render();return;}
     if(b.dataset.act&&b.dataset.act.indexOf('conc-invoice:')===0){S.concInvoice=b.dataset.act.split(':')[1];render();return;}
     /* DEMANDER À MOLLIE LA CARTE D'UN COMPTE. Même lecture que le profil du client
@@ -23670,7 +23830,8 @@
       case 'cfg-geoloc':geolocate(g=>{if(S.draft){S.draft.geo=g;S._posePt='';renderConfig();}});break;
       case 'addr-default':if(S.addrForm&&S.addrForm.id){S.addrDefault=S.addrForm.id;saveClientCloud();toast('Adresse par défaut mise à jour');render();}break;
       case 'addr-delete':if(S.addrForm&&S.addrForm.id){S.addresses=S.addresses.filter(x=>x.id!==S.addrForm.id);if(S.addrDefault===S.addrForm.id)S.addrDefault=(S.addresses[0]&&S.addresses[0].id)||null;S.addrForm=null;saveClientCloud({addresses:true});render();toast('Adresse supprimée');}break;
-      case 'addr-save':{const f=S.addrForm;if(!f)break;if(!(f.label||'').trim()){toast('Donnez un nom au lieu');break;}if(f.id){const a=S.addresses.find(x=>x.id===f.id);if(a){a.label=f.label;a.address=f.address;a.zone=f.zone;a.geo=f.geo;a.access=f.access||'';}}else{const id='ad'+Date.now();S.addresses.push({id,label:f.label,address:f.address,zone:f.zone,geo:f.geo,access:f.access||''});if(S.addresses.length===1)S.addrDefault=id;}S.addrForm=null;saveClientCloud();render();toast('Adresse enregistrée');break;}
+      case 'addr-photo-del':if(S.addrForm){S.addrForm.photo=null;render();}break;
+      case 'addr-save':{const f=S.addrForm;if(!f)break;if(!(f.label||'').trim()){toast('Donnez un nom au lieu');break;}if(f.id){const a=S.addresses.find(x=>x.id===f.id);if(a){a.label=f.label;a.address=f.address;a.zone=f.zone;a.geo=f.geo;a.access=f.access||'';a.photo=photoEntreeSure(f.photo)||null;}}else{const id='ad'+Date.now();S.addresses.push({id,label:f.label,address:f.address,zone:f.zone,geo:f.geo,access:f.access||'',photo:photoEntreeSure(f.photo)||null});if(S.addresses.length===1)S.addrDefault=id;}S.addrForm=null;saveClientCloud();render();toast('Adresse enregistrée');break;}
       case 'open-support':S.support=true;markSupportReadUser(S.mission,S.persona==='pro'?'pro':'client');render();view.scrollTop=view.scrollHeight;break;
       case 'close-support':S.support=false;if(S.persona==='admin')S.supportSide=null;render();break;
       case 'support-send':sendSupport();break;
@@ -24534,7 +24695,7 @@
     const t=e.target.closest('[data-cfg="notes"]');if(t&&S.draft)S.draft.notes=t.value;
     // Pourboire libre : on met à jour le montant sans re-render (préserve le focus/curseur) ;
     // le total est recalculé à la validation. On tolère la virgule décimale française.
-    const tc=e.target.closest('[data-tipcustom]');if(tc&&S.mission){const v=parseFloat(String(tc.value).replace(',','.'));S.mission.tip=(isFinite(v)&&v>0)?Math.round(v*100)/100:0;const bb=document.querySelector('[data-act="confirm-done"]');if(bb){const tt=totals(S.mission);bb.innerHTML=`${I.check} Confirmer la prestation${tt.tip?'<span> · '+eur(tt.total)+'</span>':''}`;i18nApply(bb);}}
+    const tc=e.target.closest('[data-tipcustom]');if(tc&&S.mission){const v=parseFloat(String(tc.value).replace(',','.'));S.mission.tip=(isFinite(v)&&v>0)?Math.round(v*100)/100:0;const bb=document.querySelector('[data-act="confirm-done"]');if(bb){const tt=totals(S.mission);}majMontantValider();}
     const paAddOk=function(f){return f.cats.length>0&&f.assur&&(f.cats.indexOf('autre')<0||((f.other||'').trim()&&Number(String(f.price||'').replace(',','.'))>0));};
     const pao=e.target.closest('[data-paother]');if(pao&&S.proAddForm){S.proAddForm.other=pao.value;const sb=document.querySelector('[data-act="pro-add-submit"]');if(sb)sb.disabled=!paAddOk(S.proAddForm);}
     const pap=e.target.closest('[data-paprice]');if(pap&&S.proAddForm){S.proAddForm.price=pap.value;const sb=document.querySelector('[data-act="pro-add-submit"]');if(sb)sb.disabled=!paAddOk(S.proAddForm);}
@@ -24701,6 +24862,7 @@
     const sip=e.target.closest('[data-sepa]');if(sip){S.sepaIban=sip.value;try{localStorage.setItem('ts_sepa_iban',sip.value);}catch(_){}}
     // Recherche de facture (console admin) : on rafraîchit seulement la liste de
     // résultats, sans re-render, pour conserver le focus dans le champ.
+    const sp0=e.target.closest('[data-surplace]');if(sp0&&S.draft){S.draft.surPlace=String(sp0.value||'').slice(0,40);return;}
     const cq=e.target.closest('[data-cmdq]');if(cq){S.admin.cmdQ=cq.value;const box=document.getElementById('cmdSearchResults');if(box)box.innerHTML=cmdSearchResultsHtml();}
     const fq=e.target.closest('[data-factq]');if(fq){S.admin.factQ=fq.value;const box=document.getElementById('factSearchResults');if(box)box.innerHTML=factSearchResultsHtml();}
   });
@@ -24830,6 +24992,7 @@
     const cbst=e.target.closest('[data-cfgboost]');
     if(cbst&&S.draft){S.draft.boost=+cbst.value;renderConfig();return;}
     const fp=e.target.closest('[data-photoinput]');
+    const ef=e.target.closest('[data-entree-file]');if(ef&&S.addrForm){const f0=(ef.files||[])[0];ef.value='';if(f0)bookingPhotoDataUrl(f0,function(u){if(u&&S.addrForm){S.addrForm.photo=photoEntreeSure(u)||null;if(!S.addrForm.photo)toast('Photo trop lourde, essayez-en une autre');render();}},720,0.6);return;}
     if(fp&&S.draft){const files=Array.from(fp.files||[]);if(!files.length)return;S.draft.photos=S.draft.photos||[];const room=Math.max(0,6-S.draft.photos.length);files.slice(0,room).forEach(f=>{bookingPhotoDataUrl(f,function(u){if(u&&S.draft){S.draft.photos.push(u);renderConfig();}});});fp.value='';renderConfig();return;}
     // Colis : dates (change), pièce d'identité (recto/verso) et photos d'avis de passage.
     const cfd=e.target.closest('[data-colisfrom]');if(cfd&&S.draft){S.draft.dateFrom=cfd.value;renderConfig();return;}
@@ -25909,7 +26072,7 @@
         S.account={name:'Ti-Services',email:user.email||'',uid:user.uid,role:'admin'};
         S.referralCode=genReferralCode('Ti-Services',user.uid);
         S.persona='admin';S.admin={view:'home',sel:null};S.onboarded=true;S.authView=null;render();
-        refreshAdminArtisans();refreshAdminConcierges();refreshAdminWishes();initAdminPush();subscribeAdminThreads();subscribeAdminGeneralSupport();subscribeAdminSupportArchive();subscribeAdminDeparts();subscribeAdminLedger();subscribeAdminReports();return;
+        refreshAdminArtisans();refreshAdminConcierges();refreshAdminWishes();initAdminPush();subscribeAdminThreads();subscribeAdminValidations();subscribeAdminGeneralSupport();subscribeAdminSupportArchive();subscribeAdminDeparts();subscribeAdminLedger();subscribeAdminReports();return;
       }
       // Lecture du compte, sous garde-fou de temps : sans lui, une requête qui reste
       // sans réponse (réseau capricieux, blocage) laisse la personne devant un écran
@@ -26181,7 +26344,7 @@
             subscribeClientRequest(docu.id);
             changed=true;
           }
-          m.status=r.status;m.serieId=r.serieId||'';m.recurrence=r.recurrence||null;m.svc=r.service;m.svcName=r.serviceName||svcNm(r.service);m.rate=r.rate;m.duration=r.duration||1;m.unit=r.unit||'h';m.when=r.when||'';m.slot=r.acceptedSlot||r.slot||m.slot||'';m.zone=r.zone||m.zone||'';m.boost=r.boost||0;m.boostEur=r.boostEur||0;m.tip=r.tip||0;m.slotFlex=r.slotFlex||0;m.notes=r.notes||m.notes||'';m.frequency=r.frequency||m.frequency||'ponctuelle';m.people=r.people||m.people||1;
+          m.status=r.status;if(numeroCommandeValide(r.orderNo))m.orderNo=r.orderNo;m.serieId=r.serieId||'';m.recurrence=r.recurrence||null;m.svc=r.service;m.svcName=r.serviceName||svcNm(r.service);m.rate=r.rate;m.duration=r.duration||1;m.unit=r.unit||'h';m.when=r.when||'';m.slot=r.acceptedSlot||r.slot||m.slot||'';m.zone=r.zone||m.zone||'';m.boost=r.boost||0;m.boostEur=r.boostEur||0;m.tip=r.tip||0;m.slotFlex=r.slotFlex||0;m.notes=r.notes||m.notes||'';m.frequency=r.frequency||m.frequency||'ponctuelle';m.people=r.people||m.people||1;
           /* LES PRESTATIONS CHOISIES SE RELISENT, SINON LE PRIX SE REFAIT À L'HEURE.
              « Le prix affiché de 60 euros n'est pas le bon » : un massage « 1 h relaxant »
              à 110 € s'affichait à 60 €. La demande ÉCRIT bien ses actes, mais cette
@@ -26231,7 +26394,7 @@
           if(inHist[docu.id]){if(srvNo){const ex=S.history.find(function(h){return h.reqId===docu.id;});if(ex&&!ex.invNo){ex.invNo=srvNo;histChanged=true;}}return;}
           const dur=(r.finalHours!=null?r.finalHours:(r.duration||1));
           const prov=(local&&local.provider)?local.provider:Object.assign({},PROVIDERS[r.service]||{ini:'AR'},{nm:r.providerName||'Votre prestataire',ini:inits(r.providerName||'Artisan')});
-          S.history.unshift({reqId:docu.id,svc:r.service,svcName:r.serviceName||svcNm(r.service),status:'paid',when:r.when||'',dateISO:r.dateISO||'',zone:r.zone||'',unit:r.unit||'h',duration:dur,finalHours:dur,rate:r.rate||0,boost:r.boost||0,tip:r.tip||0,acts:(r.acts&&r.acts.length)?r.acts.map(function(a){return {id:a.id,nm:a.nm,price:a.price,qty:a.qty||1};}):null,invNo:srvNo,providerUid:r.providerUid||'',provider:{nm:prov.nm,ini:prov.ini||inits(prov.nm||'AR')},providerLegal:r.providerLegal||'',providerSiret:r.providerSiret||'',providerAddress:r.providerAddress||'',providerStatusType:r.providerStatusType||'',providerLegalForm:r.providerLegalForm||'',doneProAtMs:dateMs(r.doneProAt),settledAtMs:dateMs(r.settledAt)});
+          S.history.unshift({reqId:docu.id,orderNo:numeroCommandeValide(r.orderNo)?r.orderNo:'',svc:r.service,svcName:r.serviceName||svcNm(r.service),status:'paid',when:r.when||'',dateISO:r.dateISO||'',zone:r.zone||'',unit:r.unit||'h',duration:dur,finalHours:dur,rate:r.rate||0,boost:r.boost||0,tip:r.tip||0,acts:(r.acts&&r.acts.length)?r.acts.map(function(a){return {id:a.id,nm:a.nm,price:a.price,qty:a.qty||1};}):null,invNo:srvNo,providerUid:r.providerUid||'',provider:{nm:prov.nm,ini:prov.ini||inits(prov.nm||'AR')},providerLegal:r.providerLegal||'',providerSiret:r.providerSiret||'',providerAddress:r.providerAddress||'',providerStatusType:r.providerStatusType||'',providerLegalForm:r.providerLegalForm||'',doneProAtMs:dateMs(r.doneProAt),settledAtMs:dateMs(r.settledAt)});
           inHist[docu.id]=1;histChanged=true;
         });
         // Filet anti-doublon : jamais deux missions partageant le même reqId.
@@ -26277,7 +26440,7 @@
         if(active.indexOf(r.status)<0)continue;
         let det={};try{const s=await FB.f.getDoc(FB.f.doc(FB.db,'requests',docu.id,'private','details'));det=s.exists()?s.data():{};}catch(_){}
         const base=findSvc(r.service)||{id:r.service,nm:r.serviceName||svcNm(r.service),rate:r.rate||svcBase(r.service)};
-        const m=Object.assign(newMission(base),{_id:'pm'+docu.id,reqId:docu.id,status:r.status,serieId:r.serieId||'',recurrence:r.recurrence||null,svc:r.service,svcName:r.serviceName||svcNm(r.service),rate:r.rate,duration:r.duration||1,unit:r.unit||'h',dateISO:r.dateISO||'',acts:r.acts||null,when:r.when||'',slot:(r.acceptedSlot||r.slot||''),slotFlex:r.slotFlex||0,zone:r.zone||det.zone||'',address:det.address||'',geo:det.geo||null,access:det.access||'',boost:r.boost||0,tip:r.tip||0,notes:r.notes||'',photos:(r.photos||[]).slice(),clientName:r.clientName||det.clientName||'',clientPhoto:r.clientPhoto||det.clientPhoto||null,clientPhone:r.clientPhone||det.clientPhone||'',provider:Object.assign({},PROVIDERS[r.service]||{},{nm:S.proName||'Vous'})});
+        const m=Object.assign(newMission(base),{_id:'pm'+docu.id,reqId:docu.id,status:r.status,serieId:r.serieId||'',recurrence:r.recurrence||null,svc:r.service,svcName:r.serviceName||svcNm(r.service),rate:r.rate,duration:r.duration||1,unit:r.unit||'h',dateISO:r.dateISO||'',acts:r.acts||null,when:r.when||'',slot:(r.acceptedSlot||r.slot||''),slotFlex:r.slotFlex||0,zone:r.zone||det.zone||'',address:det.address||'',geo:det.geo||null,access:det.access||'',entreePhoto:photoEntreeSure(det.entreePhoto)||null,surPlace:String(det.surPlace||'').slice(0,40),orderNo:numeroCommandeValide(r.orderNo)?r.orderNo:'',boost:r.boost||0,tip:r.tip||0,notes:r.notes||'',photos:(r.photos||[]).slice(),clientName:r.clientName||det.clientName||'',clientPhoto:r.clientPhoto||det.clientPhoto||null,clientPhone:r.clientPhone||det.clientPhone||'',provider:Object.assign({},PROVIDERS[r.service]||{},{nm:S.proName||'Vous'})});
         // Colis : reprendre le dossier de retrait + l'état de signature (survivent au rechargement).
         if(r.service==='colis'){m.poste=r.poste||det.poste||'';m.dateFrom=r.dateFrom||det.dateFrom||'';m.dateTo=r.dateTo||det.dateTo||'';if(det.colis)m.colis=Object.assign({},det.colis,{signed:!!r.colisSigned,signedAt:r.colisSignedAt||(det.colis&&det.colis.signedAt)||null,signature:r.colisSignature||(det.colis&&det.colis.signature)||''});}
         if(Array.isArray(r.messages))m.chat=mergeChat(m.chat,r.messages);
@@ -27445,7 +27608,7 @@
       await FB.f.updateDoc(FB.f.doc(FB.db,'requests',reqId),acc);
       let det={};try{const s=await FB.f.getDoc(FB.f.doc(FB.db,'requests',reqId,'private','details'));det=s.exists()?s.data():{};}catch(_){}
       const base=findSvc(req.service)||{id:req.service,nm:req.serviceName||svcNm(req.service),rate:req.rate||svcBase(req.service)};
-      S.mission=Object.assign(newMission(base),{reqId:reqId,status:'accepted',serieId:req.serieId||'',recurrence:req.recurrence||null,svc:req.service,svcName:req.serviceName||svcNm(req.service),rate:req.rate,duration:req.duration||1,unit:req.unit||'h',acts:req.acts||null,when:req.when||'',slot:acceptedSlot,slotFlex:req.slotFlex||0,proposedSlot:req.slotFlex?acceptedSlot:null,zone:req.zone||det.zone||'',address:det.address||'',geo:det.geo||null,access:det.access||'',boost:req.boost||0,boostEur:req.boostEur||0,people:req.people||1,locationMode:req.locationMode||'domicile',notes:req.notes||'',photos:(req.photos||[]).slice(),clientName:req.clientName||det.clientName||'',clientPhoto:req.clientPhoto||det.clientPhoto||null,clientPhone:det.clientPhone||'',provider:{nm:S.proName||'Vous',ini:inits(S.proName||'Vous'),rating:0,jobs:S.proJobsTotal||0,founder:!!S.proFounder}});
+      S.mission=Object.assign(newMission(base),{reqId:reqId,status:'accepted',serieId:req.serieId||'',recurrence:req.recurrence||null,svc:req.service,svcName:req.serviceName||svcNm(req.service),rate:req.rate,duration:req.duration||1,unit:req.unit||'h',acts:req.acts||null,when:req.when||'',slot:acceptedSlot,slotFlex:req.slotFlex||0,proposedSlot:req.slotFlex?acceptedSlot:null,zone:req.zone||det.zone||'',address:det.address||'',geo:det.geo||null,access:det.access||'',entreePhoto:photoEntreeSure(det.entreePhoto)||null,surPlace:String(det.surPlace||'').slice(0,40),orderNo:numeroCommandeValide(req.orderNo)?req.orderNo:'',boost:req.boost||0,boostEur:req.boostEur||0,people:req.people||1,locationMode:req.locationMode||'domicile',notes:req.notes||'',photos:(req.photos||[]).slice(),clientName:req.clientName||det.clientName||'',clientPhoto:req.clientPhoto||det.clientPhoto||null,clientPhone:det.clientPhone||'',provider:{nm:S.proName||'Vous',ini:inits(S.proName||'Vous'),rating:0,jobs:S.proJobsTotal||0,founder:!!S.proFounder}});
       // Colis : reprend la fenêtre de dates + le dossier de retrait (pièces privées).
       if(req.service==='colis'){S.mission.poste=req.poste||det.poste||'';S.mission.dateFrom=req.dateFrom||det.dateFrom||'';S.mission.dateTo=req.dateTo||det.dateTo||'';if(det.colis){S.mission.colis=Object.assign({},det.colis,{signed:!!req.colisSigned,signedAt:req.colisSignedAt||(det.colis&&det.colis.signedAt)||null,signature:req.colisSignature||(det.colis&&det.colis.signature)||''});}}
       proAddMission(S.mission);watchRequest(reqId);S._accepting=null;S.proReqView=null;S.proReqSlot=null;S.proReqJour=null;S.proNav='home';render();burstConfetti();toast('Mission acceptée, à vous de jouer !');

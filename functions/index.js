@@ -10,7 +10,7 @@
  *   firebase deploy --only functions
  * (nécessite le plan Blaze, déjà activé.)
  */
-const {onDocumentCreated, onDocumentUpdated, onDocumentWritten, onDocumentDeleted} = require('firebase-functions/v2/firestore');
+const {onDocumentCreated, onDocumentUpdated, onDocumentWritten, onDocumentDeleted, onDocumentUpdatedWithAuthContext} = require('firebase-functions/v2/firestore');
 const {onRequest, onCall, HttpsError} = require('firebase-functions/v2/https');
 const {onSchedule} = require('firebase-functions/v2/scheduler');
 const {setGlobalOptions} = require('firebase-functions/v2');
@@ -2193,6 +2193,36 @@ async function attribuerNumeroCommande(db, reqId) {
   console.error('attribuerNumeroCommande : aucun numéro attribué à ' + reqId);
   return '';
 }
+/* ── LA TRACE DE LA VALIDATION FINALE (l'éditeur, 29/12/2026) ──
+   « La trace de sa validation est conservée dans la console : en cas de litige, je peux lui
+   montrer qu'il a bien accepté le paiement. » Au passage à « paid », on note QUI l'a fait
+   (le compte qui a écrit, donné par Firestore, pas par le téléphone), QUAND (heure du
+   serveur) et POUR COMBIEN (même calcul que la facture). Dans `validations/{reqId}` et
+   pas sur la demande : une écriture sur la demande relancerait `settleCommission` pendant
+   qu'il travaille. `create` : une seule trace, jamais réécrite. */
+exports.tracerValidation = onDocumentUpdatedWithAuthContext({document: 'requests/{reqId}', secrets: ['MOLLIE_ACCESS_TOKEN']}, async (event) => {
+  const before = (event.data && event.data.before && event.data.before.data()) || {};
+  const after = (event.data && event.data.after && event.data.after.data()) || {};
+  if (before.status === 'paid' || after.status !== 'paid') return;
+  const db = getFirestore();
+  const authId = String(event.authId || '');
+  const par = after.validationAuto ? 'auto'
+    : (authId && authId === after.clientUid ? 'client'
+      : (before.status === 'disputed' ? 'arbitrage' : 'autre'));
+  const M = montantsDemande(after);
+  let carte = null;
+  try { const md = await mandatDuClient(db, after.clientUid); if (md.mandat && md.mandat.last4) carte = {brand: md.mandat.brand, last4: md.mandat.last4}; } catch (_) {}
+  const trace = {
+    reqId: event.params.reqId, par: par, uid: authId.slice(0, 128), authType: String(event.authType || '').slice(0, 40),
+    avant: String(before.status || '').slice(0, 20), at: FieldValue.serverTimestamp(),
+    montant: round2(M.gross), pourboire: round2(M.tip || 0), heures: (after.finalHours != null ? Number(after.finalHours) : null),
+    consenti: (after.totalConsenti != null ? Number(after.totalConsenti) : null),
+    clientUid: String(after.clientUid || ''), clientNom: String(after.clientName || '').slice(0, 80),
+    orderNo: NC.numeroValide(after.orderNo) ? after.orderNo : '', carte: carte,
+  };
+  try { await db.collection('validations').doc(event.params.reqId).create(trace); }
+  catch (e) { if (!/already exists|ALREADY_EXISTS/i.test(String(e && e.message))) console.warn('tracerValidation', event.params.reqId, e); }
+});
 exports.numeroterCommande = onDocumentCreated('requests/{reqId}', async (event) => {
   await attribuerNumeroCommande(getFirestore(), event.params.reqId);
 });
@@ -7838,7 +7868,8 @@ async function buildInvoicePdf(inv) {
   TR(inv.dateStr, R, y - 26, 10, font, mut);
   if (inv.datePrestaStr) TR('Prestation du ' + inv.datePrestaStr, R, y - 39, 10, font, mut);
   TR('PAYÉE', R, y - (inv.datePrestaStr ? 54 : 41), 10, bold, teal);
-  y -= inv.datePrestaStr ? 75 : 62;
+  if (inv.orderNo) TR('Réf. commande ' + inv.orderNo, R, y - (inv.datePrestaStr ? 67 : 54), 9, font, mut);
+  y -= (inv.datePrestaStr ? 75 : 62) + (inv.orderNo ? 13 : 0);
   page.drawLine({ start: { x: M, y }, end: { x: R, y }, thickness: 1, color: hair });
   y -= 22;
   const colL = M; const colR = M + 275;
@@ -7949,6 +7980,7 @@ function donneesFacture(r, client) {
   const { lines, total } = invoiceLines(r);
   return {
     invNo: String(r.saleInvoiceNo || r.invNo || ''),
+    orderNo: NC.numeroValide(r.orderNo) ? String(r.orderNo) : '',
     dateStr: frDate(r.settledAt),
     datePrestaStr: MF.dateFrLongue(MF.datePrestationISO({ doneProAtMs: msDeTs(r.doneProAt), dateISO: r.dateISO })),
     provider: { legal: r.providerLegal || r.providerName || 'Artisan Ti-Services', address: r.providerAddress || '', siret: r.providerSiret || '', statusType: r.providerStatusType || '', legalForm: r.providerLegalForm || '', capital: r.providerCapital || '', rcsCity: r.providerRcsCity || '' },
@@ -7995,6 +8027,7 @@ exports.emailClientInvoice = onDocumentUpdated({document: 'requests/{reqId}', se
     subject: 'Votre facture Ti-Services - ' + svcName + ' (n° ' + invNo + ')',
     html: '<p>Bonjour ' + escHtmlS(String(clientName).split(' ')[0]) + ',</p>' +
           '<p>Merci d\'avoir fait appel à <b>Ti-Services</b>. Vous trouverez ci-joint votre facture (PDF) pour la prestation « ' + escHtmlS(svcName) + ' » du ' + (F.datePrestaStr || dateStr) + '.</p>' +
+          (F.orderNo ? '<p>Votre numéro de commande : <b>' + escHtmlS(F.orderNo) + '</b>. Citez-le si vous nous contactez.</p>' : '') +
           '<p>Elle reste également disponible à tout moment dans l\'application, rubrique « Historique &amp; factures ».</p>' +
           '<p>À très vite,<br>L\'équipe Ti-Services</p>',
   };
