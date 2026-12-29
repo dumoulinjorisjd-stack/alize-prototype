@@ -87,11 +87,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.evaluate(() => { const S = window.__S; S.persona = 'client'; S.account = { name: 'Guillaume Brin', prenom: 'Guillaume', nom: 'Brin', email: 'g@x.fr', uid: 'g', role: 'client' };
     S.mission = null; S.addrForm = { id: 'a1', label: 'Maison', address: 'Villa Les Hibiscus', zone: 'Lorient', geo: null, access: 'Code 4521', photo: null }; window.__render(); });
   ok(await p.evaluate(() => /Ajouter une photo/.test((document.querySelector('[data-champ-entree]') || {}).textContent || '')), 'le champ « Photo de l’entrée » est sous les infos d’accès');
-  await p.setInputFiles('[data-entree-file]', { name: 'portail.png', mimeType: 'image/png', buffer: PNG });
+  if (await p.$('[data-entree-file]')) await p.setInputFiles('[data-entree-file]', { name: 'portail.png', mimeType: 'image/png', buffer: PNG });
   await p.waitForFunction(() => window.__S.addrForm && window.__S.addrForm.photo, null, { timeout: 5000 }).catch(() => {});
   r = await p.evaluate(() => ({ ph: String(window.__S.addrForm.photo || '').slice(0, 23), img: !!document.querySelector('[data-champ-entree] img.entree-photo') }));
   ok(r.ph === 'data:image/jpeg;base64,' && r.img, 'la photo est réduite en JPEG et affichée');
-  await p.click('[data-act="addr-save"]');
+  await p.evaluate(() => { const b0 = document.querySelector('[data-act="addr-save"]'); if (b0) b0.click(); });
   r = await p.evaluate(() => String((window.__S.addresses[0] || {}).photo || '').slice(0, 15));
   ok(r === 'data:image/jpeg', 'enregistrée avec l’adresse');
 
@@ -99,7 +99,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
   await p.evaluate((m) => { const S = window.__S; S.addrForm = null; S.draft = Object.assign({}, m, { status: 'draft', reqId: null, orderNo: '' }); S.payStep = true; S.clientNav = 'home'; window.__render(); }, M('draft'));
   r = await p.evaluate(() => { const c = document.querySelector('[data-sur-place]'); return { val: (c && c.querySelector('[data-surplace]') || {}).value, img: !!(c && c.querySelector('img')) }; });
   ok(r.val === 'Guillaume' && r.img, 'la dernière étape demande qui accueille, prérempli « Guillaume », avec la photo de l’entrée');
-  await p.fill('[data-surplace]', 'Marie');
+  if (await p.$('[data-surplace]')) await p.fill('[data-surplace]', 'Marie');
   ok(await p.evaluate(() => window.__S.draft.surPlace === 'Marie'), 'le prénom tapé est retenu');
   const det = await p.evaluate(async () => {
     window.__ecrites = [];
