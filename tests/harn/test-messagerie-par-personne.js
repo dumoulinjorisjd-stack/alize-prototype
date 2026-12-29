@@ -68,6 +68,13 @@ let f = 0; const ok = (c, l) => { if (c) console.log('  ✓ ' + l); else { f++; 
   ok(r.dossiers[1].startsWith('r2') && /À répondre/.test(r.dossiers[1]), 'la commande où il attend une réponse vient d’abord');
   ok(r.dossiers.some((d) => d.startsWith('r1') && /Sa discussion avec Lydie Antoine/.test(d)), 'la commande avec Lydie montre aussi leur discussion');
   if (SP) { await p.waitForTimeout(500); await p.screenshot({ path: SP + '/messagerie-guillaume.png', fullPage: true }); }
+  /* CLASSER DEPUIS SA FICHE : sans ce geste, la vue par défaut ne permettait plus de
+     ranger une conversation. Deux touches, comme dans la vue par prestation. */
+  const nClasser = await p.evaluate(() => document.querySelectorAll('#view [data-classer]').length);
+  ok(nClasser === 3, 'chaque dossier de Guillaume offre « Classer » (' + nClasser + ')');
+  await clic('[data-dossier="r1"] [data-classer]');
+  const arme = await p.evaluate(() => ((document.querySelector('[data-dossier="r1"] [data-classer]') || {}).textContent || '').trim());
+  ok(arme === 'Toucher encore pour classer', 'la première touche demande confirmation : « ' + arme + ' »');
 
   console.log('C — un sous-dossier ouvre le fil de cette commande, côté client');
   await clic('[data-dossier="r1"] [data-adm="sup:r1:client"]'); r = await lire();
